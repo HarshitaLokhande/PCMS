@@ -1,0 +1,60 @@
+# PCMS: instructions for the coding agent
+
+Project: Intelligent Placement Cell Management Platform (MERN with Socket.io).
+Read these instructions before every task. Keep changes small and do one task at a time.
+
+## Source of truth (read the relevant ones before coding)
+
+- `docs/synopsis.md`: rules, roles, data model (section 15), API outline (section 16), policy settings (section 8.6).
+- `docs/srs.md`: numbered requirements (AUTH, ORG, STU, DRV, ENG, APP, NOT, AUD, INT, ANA, RES, EXP, TRN, NFR).
+- `docs/state_sequence.md`: the ONLY allowed status changes (transition maps), plus sequence diagrams and test cases.
+- `docs/architecture.md`: layers, module map, routes, request path, real-time design, deployment.
+- `docs/security_and_deployment_blueprint.md`: security controls, indexes, caching, cloud traps.
+- `docs/testing_roadmap.md`: the tests to write for each day.
+- `docs/use_cases.md` and `docs/dfd.md`: context for who does what and where data flows.
+- `docs/building_plan.md`: the day-by-day plan. Work only on the current day's task.
+
+If two documents disagree, or a document disagrees with these instructions, stop and ask. Do not guess and do not invent fields, routes or statuses that are not in the documents.
+
+## Stack
+
+Backend: Node.js, Express, MongoDB with Mongoose, Zod, Socket.io, Nodemailer, node-cron, pdf-parse, multer (memory storage), bcryptjs, jsonwebtoken, helmet, express-rate-limit, Jest and Supertest, cors, dotenv, mongodb-memory-server, nodemon, cross-env.
+Frontend: React with Vite, Tailwind CSS, Recharts.
+Do not add other frameworks or libraries without asking.
+
+## Folder layout
+
+- `server/index.js`: entry point. Creates the HTTP server and Socket.io and imports the Express app.
+- `server/src/app.js`: exports the Express app (so tests can import it).
+- `server/src/`: `config`, `models`, `middleware`, `routes`, `controllers` (thin), `services` (business logic, including `rulesEngine`), `sockets`, `jobs`, `utils`.
+- `server/tests/` and `server/scripts/` (seed script).
+- `client/src/`: `api`, `components`, `pages`, `hooks`, `context`.
+- `docs/`: the documents above. Do not edit them.
+
+## Rules
+
+1. Every route has authentication, a role check and, where a drive is involved, an assignment-scope check.
+2. Departments, programmes and categories are database records referenced by ID. Never use fixed enums for them.
+3. Policy values (one offer, dream mode, internship blocking, choice deadline, debarment length, registration window, criteria lock, registration reopen) come from settings, never from constants in code.
+4. Eligibility is a pure function `evaluate(student, drive, target, policy)` that returns status and reasons. It never reads or writes the database. Do not put rule logic in controllers.
+5. A student with an active offer (any offer that is not CancelledByCompany) is blocked from normal drives. Dream drives stay open. Running applications continue.
+6. Every status change appends to the status history and writes an audit entry with actor, before, after and reason.
+7. Nobody may change the status of their own record.
+8. Validate all input with Zod. Return errors in one format: `{ code, message, details }`. Successful responses use `{ data }`.
+9. Socket events are emitted only after the REST action is saved and audited. MongoDB is the source of truth. Clients never change shared state over the socket.
+10. Send the token in the `Authorization: Bearer` header, never in cookies. Never read role, status, verified or isFinal from a request body.
+11. Set `trust proxy` on the server. Configure CORS for both Express and Socket.io from the `CLIENT_URL` setting. The Socket.io handshake verifies the same token.
+12. Time-based rules (registration closing, offer-choice fallback) must also run as a check on every request, not only in a scheduled job.
+13. Allowed status changes come from the transition maps in `docs/state_sequence.md`. Anything else returns 409.
+14. The student id in routes and in `studentId` fields is the student's user id.
+15. Store all dates in UTC. Convert deadlines entered in IST before saving.
+16. Never cache queue entries, offers or applications. Policy settings are cached and refreshed whenever a setting is saved.
+17. Write a test for every new rule. Do not remove or weaken existing tests.
+
+## Working style
+
+- Before coding, name the document sections you are following.
+- Run `npm test` in `server/` after changes and report the result.
+- Keep controllers thin and put logic in services.
+- Never commit secrets. Never edit `.env`. Only `.env.example` holds placeholder keys.
+- Do not run `git commit` or `git push`. The user commits from VS Code.
