@@ -116,6 +116,16 @@ const buildCoordinatorAssignment = (overrides = {}) => ({
   ...overrides,
 });
 
+const buildPanel = (overrides = {}) => ({
+  roundId: oid(),
+  driveId: oid(),
+  name: `Panel ${next()}`,
+  room: `Room ${seq}`,
+  volunteerIds: [],
+  createdBy: oid(),
+  ...overrides,
+});
+
 const buildQueueEntry = (overrides = {}) => ({
   studentId: oid(),
   panelId: oid(),
@@ -161,6 +171,7 @@ module.exports = {
   buildOffer,
   buildDebarment,
   buildCoordinatorAssignment,
+  buildPanel,
   buildQueueEntry,
   buildNotification,
   buildInterviewExperience,
