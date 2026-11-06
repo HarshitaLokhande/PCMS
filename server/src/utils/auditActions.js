@@ -1,4 +1,4 @@
-// Suggested action codes from docs/data_model.md section 3.16.
+// Suggested action codes from docs/data_model.md section 3.16, plus the codes added in D31.
 
 const AUDIT_ACTIONS = Object.freeze({
   USER_CREATED: 'USER_CREATED',
@@ -20,6 +20,7 @@ const AUDIT_ACTIONS = Object.freeze({
   ASSIGNMENT_CHANGED: 'ASSIGNMENT_CHANGED',
   QUEUE_STATUS_CHANGED: 'QUEUE_STATUS_CHANGED',
   EXPERIENCE_MODERATED: 'EXPERIENCE_MODERATED',
+  STRUCTURE_CHANGED: 'STRUCTURE_CHANGED',
 });
 
 module.exports = { AUDIT_ACTIONS };
