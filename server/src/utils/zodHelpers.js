@@ -7,4 +7,7 @@ const paginationQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
-module.exports = { objectIdSchema, paginationQuerySchema };
+// z.coerce.boolean() would turn the string "false" into true, so map the two strings explicitly.
+const activeQueryField = z.enum(['true', 'false']).transform((value) => value === 'true');
+
+module.exports = { objectIdSchema, paginationQuerySchema, activeQueryField };

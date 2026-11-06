@@ -1,14 +1,11 @@
 const { z } = require('zod');
-const { objectIdSchema } = require('../utils/zodHelpers');
+const { objectIdSchema, activeQueryField } = require('../utils/zodHelpers');
 
 const MAX_SEMESTERS = 20;
 
 const nameField = z.string().trim().min(2).max(100);
 const durationField = z.number().int().min(1).max(MAX_SEMESTERS);
 const placementStartField = z.number().int().min(0).max(MAX_SEMESTERS);
-
-// z.coerce.boolean() would turn the string "false" into true, so map the two strings explicitly.
-const activeQueryField = z.enum(['true', 'false']).transform((value) => value === 'true');
 
 const hasAtLeastOneField = (value) => Object.keys(value).length > 0;
 const AT_LEAST_ONE = { error: 'Provide at least one field to update' };
