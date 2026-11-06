@@ -17,3 +17,4 @@
 | D13 | Debarment.drivesRemaining has no default and is not required in the model. It is set from the debarDrivesDefault setting when the PO confirms (Day 6). This avoids a constant in code (AGENTS rule 3). |
 | D14 | GET /api/health returns 503 when the database is not connected. |
 | D15 | A request body over the size limit returns 413 with code PAYLOAD_TOO_LARGE in the standard error format. |
+| D16 | Jest runs mongoose through a test-only runtimeAdapters workaround in tests/dbSetup.js (MongoDB driver 7 uses dynamic import of os, which Jest blocks). jest.config.js testMatch uses <rootDir>/tests/**/*.test.js. Production code is unchanged. |

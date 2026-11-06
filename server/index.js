@@ -1,22 +1,33 @@
-require('dotenv').config({ path: 'server/.env' });
-const express = require('express');
-const cors = require('cors');
-const mongoose = require('mongoose');
+const http = require('http');
+const logger = require('./src/utils/logger');
 
-const app = express();
-app.use(cors());
-app.use(express.json());
+let config;
+try {
+  config = require('./src/config/env');
+} catch (err) {
+  logger.error(`Configuration error: ${err.message}`);
+  process.exit(1);
+}
 
-app.get('/health', (req, res) => res.json({ status: 'ok' }));
+const app = require('./src/app');
+const { connectDB } = require('./src/config/db');
 
-const PORT = process.env.PORT || 5000;
+async function start() {
+  try {
+    await connectDB();
+  } catch (err) {
+    logger.error(`Could not connect to MongoDB: ${err.message}`);
+    process.exit(1);
+  }
 
-mongoose
-  .connect(process.env.MONGODB_URI)
-  .then(() => {
-    console.log('MongoDB connected');
-    app.listen(PORT, () => console.log('Server running on http://localhost:' + PORT));
-  })
-  .catch((err) => {
-    console.error('MongoDB connection failed:', err.message);
+  const server = http.createServer(app);
+  server.on('error', (err) => {
+    logger.error(`HTTP server error: ${err.message}`);
+    process.exit(1);
   });
+  server.listen(config.port, () => {
+    logger.info(`Server listening on port ${config.port}`);
+  });
+}
+
+start();
