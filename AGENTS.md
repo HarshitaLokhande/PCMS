@@ -58,3 +58,12 @@ Do not add other frameworks or libraries without asking.
 - Keep controllers thin and put logic in services.
 - Never commit secrets. Never edit `.env`. Only `.env.example` holds placeholder keys.
 - Do not run `git commit` or `git push`. The user commits from VS Code.
+
+## Versions and conventions (added Day 2)
+- Installed: Express 5, Mongoose 9, Zod 4, express-rate-limit 8, Jest 30. Use only syntax for these versions.
+- Mongoose hooks are async functions or plain functions that throw; never use the next callback. Hooks do not run on updateOne or findOneAndUpdate, so load the document and call save().
+- Zod 4: read errors from error.issues. Express 5: req.body can be undefined, never assign to req.query, use app.use for the not-found handler.
+- Reuse the existing helpers: AppError helpers, asyncHandler, ok(), audit(), validate() (read input only from req.validated), authenticate.
+- Tests run on an in-memory database that is emptied after every test. Each test creates what it needs. Reset caches and rate limiters in beforeEach.
+- Test-only routes live in tests, never in the real app. Never run npm run seed.
+- When a prompt names a decision (D1, D2, ...), read docs/decisions.md.
