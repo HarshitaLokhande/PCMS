@@ -7,8 +7,8 @@ const programmeSchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true },
     departmentId: { type: ObjectId, ref: 'Department', required: true },
     categoryId: { type: ObjectId, ref: 'Category', required: true },
-    durationSemesters: { type: Number, required: true },
-    placementStartsAfterSemester: { type: Number, required: true },
+    durationSemesters: { type: Number, required: true, min: 1 },
+    placementStartsAfterSemester: { type: Number, required: true, min: 0 },
     active: { type: Boolean, required: true, default: true },
   },
   { timestamps: true }
