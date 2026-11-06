@@ -18,3 +18,4 @@
 | D14 | GET /api/health returns 503 when the database is not connected. |
 | D15 | A request body over the size limit returns 413 with code PAYLOAD_TOO_LARGE in the standard error format. |
 | D16 | Jest runs mongoose through a test-only runtimeAdapters workaround in tests/dbSetup.js (MongoDB driver 7 uses dynamic import of os, which Jest blocks). jest.config.js testMatch uses <rootDir>/tests/**/*.test.js. Production code is unchanged. |
+| D17 | PolicyRule.value is required but may be null, false or 0 (custom validator). Session.eligibleBatches must have at least one year. Embedded projects and contacts have no _id. StudentProfile.verified reset on mark change lives in the student service (Day 3), not in the model. |
