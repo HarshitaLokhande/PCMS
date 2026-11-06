@@ -1,18 +1,15 @@
-# Decisions
+# PCMS Progress
 
-| # | Decision |
-|---|----------|
-| D1 | Server code is CommonJS (require / module.exports). |
-| D2 | Success: { data }. Register and login both return { data: { token, user } }. The user never includes passwordHash. |
-| D3 | Errors: { code, message, details }. Codes: VALIDATION_ERROR 400, UNAUTHORIZED 401, FORBIDDEN 403, NOT_FOUND 404, CONFLICT 409, TOO_MANY_REQUESTS 429, SERVICE_UNAVAILABLE 503, INTERNAL_SERVER_ERROR 500. |
-| D4 | Register ignores unknown fields (Zod strips them), so a role in the body is ignored and the role is always student (AUTH-4). The roadmap allows 400 or ignore; we ignore. |
-| D5 | Login gives the same 401 message for unknown email, wrong password and inactive user. |
-| D6 | JWT payload is { id, role } only. authenticate reloads the user from the database and uses the database role. Inactive or missing user gives 401. |
-| D7 | Login rate limit: 10 failed attempts per 15 minutes per IP, successful logins not counted. Password reset route (AUTH-11) moves to Day 2. |
-| D8 | Audit lives in services/auditService.js (the blueprint says auditHelper.js; AGENTS.md says services). It takes one object argument. AuditLog is append-only at model level. |
-| D9 | Policy lives in services/policyService.js. policyDefaults.js is used only by the seed. The seed inserts missing keys and never overwrites. |
-| D10 | Zod schemas sit next to route files. validate() puts parsed input in req.validated, and controllers read only from it. |
-| D11 | Dev database pcms_dev on Atlas, user limited to readWrite on it, network 0.0.0.0/0. Production gets its own database and user later. |
-| D12 | Extra libraries approved: cors, dotenv, mongodb-memory-server, nodemon, cross-env. A CSV parser will be approved on Day 3. |
-| D13 | Debarment.drivesRemaining has no default and is not required in the model. It is set from the debarDrivesDefault setting when the PO confirms (Day 6). This avoids a constant in code (AGENTS rule 3). |
-| D14 | GET /api/health returns 503 when the database is not connected. |
+## Status
+Current day: 1
+Calendar: plan says 3 Nov, started 5 Nov (about 2 days behind; spare days 15 and 16 Nov)
+
+## Day 0 (design): DONE
+SRS, use cases, DFD, architecture, state and sequence, data model, testing roadmap, security blueprint, AGENTS.md pushed to GitHub.
+
+## Day 1 (setup, models, auth base): IN PROGRESS
+Replace this line at the end of the day with:
+DONE. Server skeleton, config loader, error handler, validate middleware, app with helmet, CORS and trust proxy,
+health endpoint, 20 models with indexes, append-only audit service, policy loader and seed (16 settings),
+register, login, me, login rate limit. Tests: health, models, audit, policy, auth, rate limit all pass.
+Known gaps: password reset (moved to Day 2). Decisions D1 to D14 in decisions.md.
