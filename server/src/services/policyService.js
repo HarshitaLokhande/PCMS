@@ -1,5 +1,8 @@
 const config = require('../config/env');
 const PolicyRule = require('../models/PolicyRule');
+const { audit } = require('./auditService');
+const { AUDIT_ACTIONS } = require('../utils/auditActions');
+const { notFound } = require('../utils/AppError');
 
 const GLOBAL_SCOPE = 'global';
 const DUPLICATE_KEY = 11000;
@@ -19,6 +22,36 @@ const refreshPolicyCache = async () => {
 const getPolicy = async () => {
   if (isStale()) return refreshPolicyCache();
   return { ...cache };
+};
+
+const listPolicy = async () => {
+  const policy = await getPolicy();
+  return Object.keys(policy)
+    .sort()
+    .map((key) => ({ key, value: policy[key] }));
+};
+
+// The value must already be validated for its key (routes/policySchemas.js, D30).
+const setPolicy = async ({ key, value, actor, reason }) => {
+  const rule = await PolicyRule.findOne({ key });
+  if (!rule) throw notFound(`Unknown policy setting "${key}"`);
+  if (rule.value === value) return { key, value };
+
+  const before = { key, value: rule.value };
+  // Saved through the model so the value validator runs (D17, D23).
+  rule.value = value;
+  await rule.save();
+  await audit({
+    actorId: actor.id,
+    action: AUDIT_ACTIONS.POLICY_UPDATED,
+    entityType: 'PolicyRule',
+    entityId: rule._id,
+    before,
+    after: { key, value: rule.value },
+    reason,
+  });
+  await refreshPolicyCache();
+  return { key, value: rule.value };
 };
 
 const seedDefaultPolicy = async () => {
@@ -50,4 +83,11 @@ const _resetPolicyCacheForTests = () => {
   loadedAt = 0;
 };
 
-module.exports = { seedDefaultPolicy, getPolicy, refreshPolicyCache, _resetPolicyCacheForTests };
+module.exports = {
+  seedDefaultPolicy,
+  getPolicy,
+  listPolicy,
+  setPolicy,
+  refreshPolicyCache,
+  _resetPolicyCacheForTests,
+};
