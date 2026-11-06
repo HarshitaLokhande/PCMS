@@ -1,13 +1,17 @@
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const config = require('../config/env');
 const User = require('../models/User');
 const { audit } = require('./auditService');
+const mailService = require('./mailService');
 const { AUDIT_ACTIONS } = require('../utils/auditActions');
-const { conflict, unauthorized } = require('../utils/AppError');
+const { badRequest, conflict, unauthorized } = require('../utils/AppError');
 
 const BCRYPT_ROUNDS = 10;
 const INVALID_CREDENTIALS = 'Invalid email or password';
+const RESET_TOKEN_BYTES = 32;
+const RESET_TOKEN_TTL_MS = 30 * 60 * 1000;
 
 // Compared against when the email is unknown, so that path costs the same as a wrong password.
 const DUMMY_HASH = bcrypt.hashSync('dummy-password-never-matches', BCRYPT_ROUNDS);
@@ -63,4 +67,61 @@ async function getMe(userId) {
   return toPublicUser(user);
 }
 
-module.exports = { register, login, getMe, signToken };
+const hashResetToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
+
+// Password operations are not audited (D32, not in AUD-1).
+async function requestPasswordReset(email) {
+  const user = await User.findOne({ email, active: true });
+  if (!user) return;
+
+  const token = crypto.randomBytes(RESET_TOKEN_BYTES).toString('hex');
+  user.resetTokenHash = hashResetToken(token);
+  user.resetTokenExpires = new Date(Date.now() + RESET_TOKEN_TTL_MS);
+  await user.save();
+
+  await mailService.sendPasswordResetEmail({ to: user.email, token });
+}
+
+async function resetPassword({ token, password }) {
+  const user = await User.findOne({
+    resetTokenHash: hashResetToken(token),
+    resetTokenExpires: { $gt: new Date() },
+    active: true,
+  }).select('+resetTokenHash');
+
+  if (!user) throw badRequest('Invalid or expired reset token');
+
+  user.passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+  user.resetTokenHash = undefined;
+  user.resetTokenExpires = undefined;
+  await user.save();
+}
+
+async function changePassword({ userId, currentPassword, newPassword }) {
+  const user = await User.findById(userId).select('+passwordHash +resetTokenHash');
+  if (!user || !user.active) throw unauthorized();
+
+  const matches = await bcrypt.compare(currentPassword, user.passwordHash);
+  if (!matches) throw unauthorized('Current password is incorrect');
+
+  if (newPassword === currentPassword) {
+    throw badRequest('New password must be different from the current password', [
+      { path: 'body.newPassword', message: 'Must differ from the current password' },
+    ]);
+  }
+
+  user.passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+  user.resetTokenHash = undefined;
+  user.resetTokenExpires = undefined;
+  await user.save();
+}
+
+module.exports = {
+  register,
+  login,
+  getMe,
+  signToken,
+  requestPasswordReset,
+  resetPassword,
+  changePassword,
+};
