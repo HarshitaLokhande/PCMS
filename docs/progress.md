@@ -28,6 +28,13 @@ security blueprint, AGENTS.md and WORKFLOW.md pushed to GitHub.
 - ESLint and Prettier skipped (optional prompt 12). Do on a spare day.
 - Project folder is inside OneDrive. If EBUSY or EPERM errors appear, move it to C:\dev\PCMS.
 
-## Schedule risk
-Plan has Day 12 on 14 Nov. If Day 2 starts 7 Nov, Day 12 lands on 17 Nov.
-Decide at the start of Day 2 which part to compress (see the cut order in building_plan.md).
+## Day 2A (roles, scope, structure, accounts, seed): DONE
+requireRole, self-mutation guard, requireAssignment and requirePanelAccess (tested with model-created
+assignments); departments, categories, programmes (load+save, no delete routes); sessions with IST
+date helper; policy setter (per-key validation, audited, cache refresh); staff accounts with temporary
+passwords; password change and reset (dev-only mail log until Day 9); full seed (12 demo users,
+structure, session); one shared in-memory test database. Tests: 16 suites, 377 tests, all passing.
+Decisions D26 to D41 in decisions.md.
+Known gaps: assignment CRUD routes (Day 4 and 7), real email (Day 9), student profiles (Day 3),
+CoordinatorAssignment.scope filtering (Day 3 and 4).
+Next: Day 2B (React shared components, login, layout, skeleton deploy).
