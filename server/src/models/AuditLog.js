@@ -17,4 +17,32 @@ const auditLogSchema = new mongoose.Schema({
 auditLogSchema.index({ entityType: 1, entityId: 1, at: -1 });
 auditLogSchema.index({ driveId: 1, at: -1 });
 
+const appendOnlyError = (operation) =>
+  new Error(`AuditLog is append-only: ${operation} is not allowed`);
+
+const BLOCKED_QUERY_OPS = [
+  'updateOne',
+  'updateMany',
+  'findOneAndUpdate',
+  'findOneAndReplace',
+  'replaceOne',
+  'findOneAndDelete',
+  'deleteOne',
+  'deleteMany',
+];
+
+BLOCKED_QUERY_OPS.forEach((operation) => {
+  auditLogSchema.pre(operation, { document: false, query: true }, function blockQuery() {
+    throw appendOnlyError(operation);
+  });
+});
+
+auditLogSchema.pre('deleteOne', { document: true, query: false }, function blockDocDelete() {
+  throw appendOnlyError('document deleteOne');
+});
+
+auditLogSchema.pre('save', function blockResave() {
+  if (!this.isNew) throw appendOnlyError('save on an existing entry');
+});
+
 module.exports = mongoose.model('AuditLog', auditLogSchema);
