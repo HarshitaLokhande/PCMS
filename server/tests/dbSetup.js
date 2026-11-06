@@ -1,14 +1,20 @@
 const os = require('os');
+const crypto = require('crypto');
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
 
-let mongod;
+const baseUri = process.env.TEST_MONGO_URI;
+if (!baseUri) {
+  throw new Error(
+    'TEST_MONGO_URI is not set. Run the tests with "npm test" so jest.config.js globalSetup starts the shared MongoMemoryServer.'
+  );
+}
+
+const dbName = `pcms_test_${crypto.randomBytes(6).toString('hex')}`;
 
 beforeAll(async () => {
-  mongod = await MongoMemoryServer.create();
   // The driver loads `os` via dynamic import(), which Jest's VM sandbox rejects;
   // without this the handshake is sent with empty client metadata and the server refuses it.
-  await mongoose.connect(mongod.getUri(), { runtimeAdapters: { os } });
+  await mongoose.connect(baseUri, { dbName, runtimeAdapters: { os } });
 });
 
 afterEach(async () => {
@@ -17,6 +23,6 @@ afterEach(async () => {
 });
 
 afterAll(async () => {
+  if (mongoose.connection.readyState === 1) await mongoose.connection.dropDatabase();
   await mongoose.disconnect();
-  if (mongod) await mongod.stop();
 });
