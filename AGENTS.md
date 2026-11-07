@@ -19,7 +19,7 @@ If two documents disagree, or a document disagrees with these instructions, stop
 ## Stack
 
 Backend: Node.js, Express, MongoDB with Mongoose, Zod, Socket.io, Nodemailer, node-cron, pdf-parse, multer (memory storage), bcryptjs, jsonwebtoken, helmet, express-rate-limit, Jest and Supertest, cors, dotenv, mongodb-memory-server, nodemon, cross-env.
-Frontend: React with Vite, Tailwind CSS, Recharts.
+Frontend: React with Vite (JavaScript), Tailwind CSS, react-router-dom, Recharts. Socket.io client comes on Day 8.
 Do not add other frameworks or libraries without asking.
 
 ## Folder layout
@@ -67,3 +67,15 @@ Do not add other frameworks or libraries without asking.
 - Tests run on an in-memory database that is emptied after every test. Each test creates what it needs. Reset caches and rate limiters in beforeEach.
 - Test-only routes live in tests, never in the real app. Never run npm run seed.
 - When a prompt names a decision (D1, D2, ...), read docs/decisions.md.
+
+## Client conventions (added Day 2B)
+- Plain JavaScript with function components and hooks. No TypeScript, no UI library, no axios. Style with Tailwind classes only.
+- Every page uses the shared components in client/src/components/ui. Do not hand-style buttons, inputs, cards, tables, badges or modals inside pages.
+- All server calls go through client/src/api/client.js. The token is sent only in the Authorization header. Never log tokens, passwords or request bodies.
+- Never use dangerouslySetInnerHTML. Render text through JSX only.
+- Menus and route guards only hide things. The server is the real guard.
+- Every screen has a title, a loading state, an empty state ("Nothing here yet") and a clear error message.
+- Every screen must be responsive and work at 375px (phone), 768px (tablet) and 1280px (laptop) wide. Build mobile-first with Tailwind breakpoints (base styles for phones, then md: and lg:).
+- The page itself never scrolls sideways. Wide content (tables, long text, charts) scrolls inside its own container. Buttons and links are at least 40px tall, form inputs use text-base (16px) so phones do not zoom, forms are one column on phones, and dialogs fit the screen height and scroll inside.
+- Do not create .env or .env.local files. Only client/.env.example holds placeholder names.
+- Installed: React 19, Vite 8, Tailwind CSS 4 (use Tailwind 4 class names), react-router-dom 7, oxlint. Add socket.io-client on Day 8 only.
