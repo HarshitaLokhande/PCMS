@@ -1,7 +1,5 @@
+import ComponentsPage from './pages/ComponentsPage.jsx'
+
 export default function App() {
-  return (
-    <main className="p-6">
-      <h1 className="text-2xl font-semibold">PCMS</h1>
-    </main>
-  )
+  return <ComponentsPage />
 }
