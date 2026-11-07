@@ -43,6 +43,7 @@ export default function ComponentsPage() {
   const [modalOpen, setModalOpen] = useState(false)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('not-an-email')
+  const [password, setPassword] = useState('')
   const [programme, setProgramme] = useState('')
 
   return (
@@ -115,6 +116,15 @@ export default function ComponentsPage() {
               defaultValue=""
               error="Select a programme."
             />
+            <Input
+              label="Password"
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              autoComplete="new-password"
+              hint="Use the eye button to show or hide what you typed."
+            />
+            <Input label="Disabled password" type="password" value="secret-value" disabled readOnly />
             <Input label="Disabled field" value="Read only value" disabled readOnly />
             <div className="flex items-end">
               <Button type="submit" fullWidth>Submit</Button>

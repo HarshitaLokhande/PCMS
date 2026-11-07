@@ -5,7 +5,7 @@ export default function AuthLayout({ title, subtitle, footerText, footerLinkTo, 
   return (
     <main className="flex min-h-dvh items-center justify-center px-4 py-8">
       <div className="w-full max-w-md min-w-0">
-        <PageHeader title={title} subtitle={subtitle} />
+        <PageHeader title={title} subtitle={subtitle} centered />
         <Card>{children}</Card>
         {footerLinkTo && (
           <p className="mt-4 flex flex-wrap items-center justify-center gap-x-1 text-center text-base text-gray-700">
