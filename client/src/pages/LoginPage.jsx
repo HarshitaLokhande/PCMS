@@ -1,17 +1,26 @@
 import { useState } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { errorMessage, fieldErrors } from '../api/client.js'
 import AuthLayout from '../components/layout/AuthLayout.jsx'
 import { Alert, Button, Input, LoadingState } from '../components/ui'
+import { canAccess, findRoute } from '../config/routes.js'
 import { useAuth } from '../hooks/useAuth.js'
 import { useSlowHint } from '../hooks/useSlowHint.js'
 
 const SLOW_SERVER_HINT =
   'The server may be waking up. The first login after a quiet period can take up to a minute.'
 
+// Returns to the page ProtectedRoute sent the user away from, if their role may open it.
+function redirectTarget(from, role) {
+  if (!from?.pathname || !canAccess(findRoute(from.pathname), role)) return '/dashboard'
+  return `${from.pathname}${from.search ?? ''}${from.hash ?? ''}`
+}
+
 export default function LoginPage() {
-  const { status, sessionMessage, login } = useAuth()
+  const { user, status, sessionMessage, login } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  const from = location.state?.from
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -20,7 +29,7 @@ export default function LoginPage() {
   const showSlowHint = useSlowHint(submitting)
 
   if (status === 'loading') return <LoadingState text="Checking your session..." />
-  if (status === 'authenticated') return <Navigate to="/dashboard" replace />
+  if (status === 'authenticated') return <Navigate to={redirectTarget(from, user?.role)} replace />
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -28,8 +37,8 @@ export default function LoginPage() {
     setFormError('')
     setSubmitting(true)
     try {
-      await login(email.trim(), password)
-      navigate('/dashboard', { replace: true })
+      const nextUser = await login(email.trim(), password)
+      navigate(redirectTarget(from, nextUser?.role), { replace: true })
     } catch (error) {
       const fields = fieldErrors(error)
       setErrors(fields)

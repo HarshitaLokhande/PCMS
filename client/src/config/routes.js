@@ -1,0 +1,51 @@
+import { ROLES } from '../utils/roles.js'
+
+// Single source of truth for app routes and the sidebar (D45). Sidebar order follows this list.
+// Hiding a link is only a convenience: the server checks every request.
+const LATER = 'a later day (the API is ready)'
+
+export const CHANGE_PASSWORD_PATH = '/change-password'
+
+export const routes = [
+  { path: '/dashboard', title: 'Dashboard', roles: ROLES, builtOn: 'Day 2' },
+  { path: '/profile', title: 'My profile', roles: ['student'], builtOn: 'Day 3' },
+  { path: '/declaration', title: 'Declaration', roles: ['student'], builtOn: 'Day 3' },
+  { path: '/students', title: 'Students', roles: ['admin', 'po', 'coordinator'], builtOn: 'Day 3' },
+  { path: '/companies', title: 'Companies', roles: ['admin', 'po'], builtOn: 'Day 4' },
+  {
+    path: '/drives',
+    title: 'Drives',
+    roles: ['admin', 'po', 'coordinator', 'student'],
+    builtOn: 'Day 4 (staff) and Day 5 (students)',
+  },
+  { path: '/applications', title: 'My applications', roles: ['student'], builtOn: 'Day 5' },
+  { path: '/offers', title: 'Offers', roles: ['student'], builtOn: 'Day 6' },
+  { path: '/results', title: 'Results and offers', roles: ['admin', 'po', 'coordinator'], builtOn: 'Day 6' },
+  { path: '/reviews', title: 'Review cases', roles: ['admin', 'po'], builtOn: 'Day 5' },
+  { path: '/debarments', title: 'Debarments', roles: ['admin', 'po'], builtOn: 'Day 6' },
+  { path: '/queue', title: 'Queue', roles: ['admin', 'po', 'coordinator', 'volunteer'], builtOn: 'Day 7' },
+  { path: '/interview-status', title: 'Interview status', roles: ['student'], builtOn: 'Day 8' },
+  { path: '/notifications', title: 'Notifications', roles: ['student'], builtOn: 'Day 5' },
+  { path: '/resume', title: 'Resume', roles: ['student'], builtOn: 'Day 10' },
+  { path: '/experiences', title: 'Experiences', roles: ['admin', 'po', 'student'], builtOn: 'Day 10' },
+  { path: '/training', title: 'Training', roles: ['admin', 'training', 'student'], builtOn: 'Day 10' },
+  { path: '/analytics', title: 'Analytics', roles: ['admin', 'po', 'coordinator'], builtOn: 'Day 9' },
+  { path: '/audit', title: 'Audit log', roles: ['admin', 'po', 'coordinator'], builtOn: 'Day 9' },
+  { path: '/org', title: 'Organization', roles: ['admin', 'po'], builtOn: LATER },
+  { path: '/policy', title: 'Policy', roles: ['admin', 'po'], builtOn: LATER },
+  { path: '/accounts', title: 'Accounts', roles: ['admin', 'po'], builtOn: LATER },
+  { path: CHANGE_PASSWORD_PATH, title: 'Change password', roles: ROLES, builtOn: 'Day 2' },
+]
+
+export function findRoute(pathname) {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
+  return routes.find((route) => route.path === path) ?? null
+}
+
+export function canAccess(route, role) {
+  return Boolean(route && role && route.roles.includes(role))
+}
+
+export function sidebarRoutes(role) {
+  return routes.filter((route) => route.path !== CHANGE_PASSWORD_PATH && canAccess(route, role))
+}

@@ -7,6 +7,8 @@ const ROLE_LABELS = {
   student: 'Student',
 }
 
+export const ROLES = Object.keys(ROLE_LABELS)
+
 export function roleLabel(role) {
   return ROLE_LABELS[role] ?? 'Unknown role'
 }

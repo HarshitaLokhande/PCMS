@@ -1,48 +1,55 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
-import { Badge, Button, Card, LoadingState, PageHeader } from './components/ui'
+import DocumentTitle from './components/DocumentTitle.jsx'
+import ProtectedRoute from './components/ProtectedRoute.jsx'
+import AppLayout from './components/layout/AppLayout.jsx'
+import { CHANGE_PASSWORD_PATH, routes } from './config/routes.js'
 import { AuthProvider } from './context/AuthContext.jsx'
-import { useAuth } from './hooks/useAuth.js'
+import ChangePasswordPage from './pages/ChangePasswordPage.jsx'
+import ComponentsPage from './pages/ComponentsPage.jsx'
+import DashboardPage from './pages/DashboardPage.jsx'
+import ForbiddenPage from './pages/ForbiddenPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
+import NotFoundPage from './pages/NotFoundPage.jsx'
+import PlaceholderPage from './pages/PlaceholderPage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
-import { roleLabel } from './utils/roles.js'
 
-// Temporary until prompt 4 adds the real layout and dashboard.
-function TemporaryDashboard() {
-  const { user, status, logout } = useAuth()
+const BUILT_PAGES = {
+  '/dashboard': DashboardPage,
+  [CHANGE_PASSWORD_PATH]: ChangePasswordPage,
+}
 
-  if (status === 'loading') return <LoadingState text="Checking your session..." />
-  if (status !== 'authenticated') return <Navigate to="/login" replace />
-
-  return (
-    <main className="mx-auto min-h-dvh w-full max-w-3xl px-4 py-8">
-      <PageHeader
-        title="Dashboard"
-        subtitle={`Welcome, ${user.name}`}
-        actions={
-          <Button variant="secondary" onClick={logout}>
-            Log out
-          </Button>
-        }
-      />
-      <Card title="Your account">
-        <div className="flex flex-wrap items-center gap-2 text-base break-words text-gray-700">
-          <span className="min-w-0">{user.name}</span>
-          <Badge tone="blue">{roleLabel(user.role)}</Badge>
-        </div>
-      </Card>
-    </main>
-  )
+function pageFor(route) {
+  const Page = BUILT_PAGES[route.path]
+  return Page ? <Page /> : <PlaceholderPage route={route} />
 }
 
 export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <DocumentTitle />
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
-          <Route path="/dashboard" element={<TemporaryDashboard />} />
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          <Route
+            element={
+              <ProtectedRoute>
+                <AppLayout />
+              </ProtectedRoute>
+            }
+          >
+            {routes.map((route) => (
+              <Route
+                key={route.path}
+                path={route.path}
+                element={<ProtectedRoute roles={route.roles}>{pageFor(route)}</ProtectedRoute>}
+              />
+            ))}
+          </Route>
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/forbidden" element={<ForbiddenPage />} />
+          {import.meta.env.DEV && <Route path="/dev/components" element={<ComponentsPage />} />}
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </AuthProvider>
     </BrowserRouter>

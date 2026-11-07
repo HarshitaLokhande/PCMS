@@ -3,6 +3,7 @@ import {
   Alert,
   Badge,
   Button,
+  ButtonLink,
   Card,
   EmptyState,
   Input,
@@ -79,6 +80,11 @@ export default function ComponentsPage() {
               <Button variant="secondary" loading>Loading</Button>
               <Button disabled>Disabled</Button>
               <Button variant="danger" disabled>Disabled danger</Button>
+            </Row>
+            <Row>
+              <ButtonLink to="/dashboard">Link as primary</ButtonLink>
+              <ButtonLink to="/dashboard" variant="secondary">Link as secondary</ButtonLink>
+              <ButtonLink to="/dashboard" size="sm" variant="ghost">Link as ghost sm</ButtonLink>
             </Row>
             <Button fullWidth>Full width</Button>
           </div>
