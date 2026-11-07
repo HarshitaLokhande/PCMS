@@ -38,3 +38,17 @@ Decisions D26 to D41 in decisions.md.
 Known gaps: assignment CRUD routes (Day 4 and 7), real email (Day 9), student profiles (Day 3),
 CoordinatorAssignment.scope filtering (Day 3 and 4).
 Next: Day 2B (React shared components, login, layout, skeleton deploy).
+
+## Day 2B (react shell, role menus, skeleton deploy): DONE
+Vite + React + Tailwind client; shared UI components; API client with Bearer token; auth context;
+login, register, change password; show/hide password; role-based sidebar from one routes file
+(counts 11/15/14/7/2/2); placeholder pages; dashboard with server status; responsive at 375/768/1280.
+Live: API https://pcms-api-ji6m.onrender.com (Render, Singapore, pcms_prod database),
+client https://pcms-ruddy.vercel.app (Vercel, SPA rewrite). Live seed done (12 demo users).
+Admin login on the live site worked (15 links). Live rate limit counted correctly (10 x 401, then 429).
+Decisions D42 to D48 in decisions.md.
+Not yet confirmed (check before the viva): rate limit separating two different networks on the live site;
+volunteer and student logins on the live site; phone layout while logged in.
+Known gaps: admin screens for organization, policy, accounts (API ready, use Postman);
+reset password on the live site needs Day 9 email; optional demo-accounts list on the login page.
+Next: Day 3 (student profile, declaration, verification, CSV import).
