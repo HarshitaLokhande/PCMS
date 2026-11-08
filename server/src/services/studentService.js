@@ -2,8 +2,10 @@ const User = require('../models/User');
 const Programme = require('../models/Programme');
 const StudentProfile = require('../models/StudentProfile');
 const { audit } = require('./auditService');
-const { canViewStudent } = require('./studentScopeService');
+const { canViewStudent, canVerifyStudent, studentFilterFor } = require('./studentScopeService');
+const { getActiveSessionForBatch } = require('./sessionService');
 const { AUDIT_ACTIONS } = require('../utils/auditActions');
+const { escapeRegex } = require('../utils/escapeRegex');
 const { badRequest, conflict, forbidden, notFound } = require('../utils/AppError');
 
 const STAFF_VIEW_ROLES = ['admin', 'po', 'coordinator'];
@@ -31,9 +33,15 @@ const normalizeProjects = (projects = []) =>
 const listKey = (field, value) =>
   JSON.stringify(field === 'projects' ? normalizeProjects(value) : value || []);
 
+const toPlain = (doc) => (typeof doc.toObject === 'function' ? doc.toObject() : doc);
+
+const toPublicDeclaration = (declaration) =>
+  declaration && declaration.choice
+    ? { sessionId: declaration.sessionId ?? null, choice: declaration.choice, at: declaration.at ?? null }
+    : null;
+
 function toPublicProfile(profile, user, programme) {
-  const plain = typeof profile.toObject === 'function' ? profile.toObject() : profile;
-  const declaration = plain.declaration && plain.declaration.choice ? plain.declaration : null;
+  const plain = toPlain(profile);
   return {
     userId: plain.userId,
     name: user ? user.name : null,
@@ -55,9 +63,7 @@ function toPublicProfile(profile, user, programme) {
     verified: plain.verified,
     verifiedBy: plain.verifiedBy ?? null,
     verifiedAt: plain.verifiedAt ?? null,
-    declaration: declaration
-      ? { sessionId: declaration.sessionId ?? null, choice: declaration.choice, at: declaration.at ?? null }
-      : null,
+    declaration: toPublicDeclaration(plain.declaration),
   };
 }
 
@@ -247,4 +253,139 @@ async function updateProfile(userId, input, actor) {
   return toPublicProfile(profile, user, currentProgramme);
 }
 
-module.exports = { createProfile, getOwnProfile, getProfile, updateProfile };
+// D53: the student's own act; staff cannot record it.
+async function recordDeclaration(userId, { choice }, actor) {
+  if (actor.role !== 'student' || !sameId(userId, actor.id)) {
+    throw forbidden('You can only record your own declaration');
+  }
+
+  const profile = await StudentProfile.findOne({ userId: actor.id });
+  if (!profile) throw conflict('Create your profile first');
+
+  const session = await getActiveSessionForBatch(profile.batch);
+  if (!session) throw conflict('No active placement session for your batch');
+
+  const before = toPublicDeclaration(profile.toObject().declaration);
+  if (before && before.choice === choice && sameId(before.sessionId, session._id)) return before;
+
+  profile.declaration = { sessionId: session._id, choice, at: new Date() };
+  await profile.save();
+  const after = toPublicDeclaration(profile.toObject().declaration);
+
+  await audit({
+    actorId: actor.id,
+    action: AUDIT_ACTIONS.DECLARATION_RECORDED,
+    entityType: 'StudentProfile',
+    entityId: profile._id,
+    before,
+    after,
+  });
+  return after;
+}
+
+const verificationOf = (profile) => ({ verified: profile.verified, verifiedBy: profile.verifiedBy ?? null });
+
+async function verifyProfile(userId, actor) {
+  if (sameId(userId, actor.id)) throw forbidden('You cannot change the status of your own record');
+
+  const profile = await StudentProfile.findOne({ userId });
+  if (!profile) throw notFound('Student profile not found');
+  if (!(await canVerifyStudent(actor, profile))) {
+    throw forbidden('You cannot verify this student');
+  }
+  if (profile.verified) return buildPublicProfile(profile);
+
+  const before = verificationOf(profile);
+  profile.verified = true;
+  profile.verifiedBy = actor.id;
+  profile.verifiedAt = new Date();
+  await profile.save();
+
+  await audit({
+    actorId: actor.id,
+    action: AUDIT_ACTIONS.PROFILE_VERIFIED,
+    entityType: 'StudentProfile',
+    entityId: profile._id,
+    before,
+    after: verificationOf(profile),
+  });
+  return buildPublicProfile(profile);
+}
+
+const emptyPage = (page, limit) => ({ items: [], meta: { page, limit, total: 0 } });
+
+// Name and email live on the user; enrollment numbers are stored uppercase, so that prefix stays index-friendly.
+async function searchCondition(q) {
+  const namePrefix = new RegExp(`^${escapeRegex(q)}`, 'i');
+  const users = await User.find({ role: 'student', $or: [{ name: namePrefix }, { email: namePrefix }] })
+    .select('_id')
+    .lean();
+  return {
+    $or: [
+      { enrollmentNo: new RegExp(`^${escapeRegex(q.toUpperCase())}`) },
+      { userId: { $in: users.map((user) => user._id) } },
+    ],
+  };
+}
+
+// D59: one query for the users and one for the programmes of the page.
+async function toPublicProfiles(profiles) {
+  if (profiles.length === 0) return [];
+  const programmeIds = [...new Set(profiles.map((profile) => String(profile.programmeId)))];
+  const [users, programmes] = await Promise.all([
+    User.find({ _id: { $in: profiles.map((profile) => profile.userId) } })
+      .select('name email')
+      .lean(),
+    Programme.find({ _id: { $in: programmeIds } })
+      .select('name')
+      .lean(),
+  ]);
+  const usersById = new Map(users.map((user) => [String(user._id), user]));
+  const programmesById = new Map(programmes.map((programme) => [String(programme._id), programme]));
+  return profiles.map((profile) =>
+    toPublicProfile(
+      profile,
+      usersById.get(String(profile.userId)),
+      programmesById.get(String(profile.programmeId))
+    )
+  );
+}
+
+async function listStudents(query, actor) {
+  const { page, limit, programmeId, departmentId, categoryId, batch, verified, declaration, q } = query;
+
+  const scopeFilter = await studentFilterFor(actor);
+  if (!scopeFilter) return emptyPage(page, limit);
+
+  const conditions = [scopeFilter];
+  if (programmeId) conditions.push({ programmeId });
+  if (departmentId) conditions.push({ departmentId });
+  if (categoryId) conditions.push({ categoryId });
+  if (batch !== undefined) conditions.push({ batch });
+  if (verified !== undefined) conditions.push({ verified });
+  if (declaration === 'none') conditions.push({ 'declaration.choice': null });
+  else if (declaration) conditions.push({ 'declaration.choice': declaration });
+  if (q) conditions.push(await searchCondition(q));
+  const filter = { $and: conditions };
+
+  const [profiles, total] = await Promise.all([
+    StudentProfile.find(filter)
+      .sort({ enrollmentNo: 1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+    StudentProfile.countDocuments(filter),
+  ]);
+  return { items: await toPublicProfiles(profiles), meta: { page, limit, total } };
+}
+
+module.exports = {
+  toPublicProfile,
+  createProfile,
+  getOwnProfile,
+  getProfile,
+  updateProfile,
+  recordDeclaration,
+  verifyProfile,
+  listStudents,
+};

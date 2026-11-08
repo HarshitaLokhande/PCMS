@@ -2,15 +2,31 @@ const express = require('express');
 const validate = require('../middleware/validate');
 const authenticate = require('../middleware/authenticate');
 const requireRole = require('../middleware/requireRole');
-const { userIdParamsSchema, createProfileSchema, updateProfileSchema } = require('./studentSchemas');
+const forbidSelfStatusChange = require('../middleware/forbidSelfStatusChange');
+const {
+  userIdParamsSchema,
+  createProfileSchema,
+  updateProfileSchema,
+  declarationSchema,
+  listStudentsQuerySchema,
+} = require('./studentSchemas');
 const students = require('../controllers/studentController');
 
 const router = express.Router();
+
+// Ids are lowercased because the params schema accepts uppercase hex, which would slip past a string compare.
+const targetStudentId = (req) => req.validated.params.userId.toLowerCase();
 
 // D56: staff do not edit profiles in version 1; volunteers see students only through queue entries (D57).
 router.use(authenticate);
 
 router.post('/', requireRole('student'), validate({ body: createProfileSchema }), students.createProfile);
+router.get(
+  '/',
+  requireRole('admin', 'po', 'coordinator'),
+  validate({ query: listStudentsQuerySchema }),
+  students.listStudents
+);
 router.get('/me', requireRole('student'), students.getMyProfile);
 router.get(
   '/:userId',
@@ -23,6 +39,19 @@ router.patch(
   requireRole('student'),
   validate({ params: userIdParamsSchema, body: updateProfileSchema }),
   students.updateProfile
+);
+router.put(
+  '/:userId/declaration',
+  requireRole('student'),
+  validate({ params: userIdParamsSchema, body: declarationSchema }),
+  students.recordDeclaration
+);
+router.post(
+  '/:userId/verify',
+  requireRole('admin', 'po', 'coordinator'),
+  validate({ params: userIdParamsSchema }),
+  forbidSelfStatusChange(targetStudentId),
+  students.verifyProfile
 );
 
 module.exports = router;

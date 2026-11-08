@@ -71,4 +71,9 @@ async function updateSession(id, input, actor) {
   return doc.toObject();
 }
 
-module.exports = { listSessions, createSession, updateSession };
+// D53: the active session with the latest start date whose eligibleBatches includes the batch.
+function getActiveSessionForBatch(batch) {
+  return Session.findOne({ active: true, eligibleBatches: batch }).sort({ startDate: -1, _id: -1 }).lean();
+}
+
+module.exports = { listSessions, createSession, updateSession, getActiveSessionForBatch };

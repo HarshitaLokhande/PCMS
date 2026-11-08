@@ -1,5 +1,6 @@
 const { z } = require('zod');
-const { objectIdSchema } = require('../utils/zodHelpers');
+const { DECLARATION_CHOICES } = require('../models/enums');
+const { objectIdSchema, paginationQuerySchema, activeQueryField } = require('../utils/zodHelpers');
 
 const ENROLLMENT_PATTERN = /^[A-Za-z0-9/_.-]+$/;
 const TWO_DECIMALS_PATTERN = /^\d+(\.\d{1,2})?$/;
@@ -104,10 +105,27 @@ const updateProfileSchema = z
   })
   .refine((value) => Object.keys(value).length > 0, { error: 'Provide at least one field to update' });
 
+// D53: the declaration time and session are set by the server, never read from the body.
+const declarationSchema = z.strictObject({
+  choice: z.enum(DECLARATION_CHOICES),
+});
+
+const listStudentsQuerySchema = paginationQuerySchema.extend({
+  programmeId: objectIdSchema.optional(),
+  departmentId: objectIdSchema.optional(),
+  categoryId: objectIdSchema.optional(),
+  batch: z.coerce.number().int().min(2000).max(2100).optional(),
+  verified: activeQueryField.optional(),
+  declaration: z.enum([...DECLARATION_CHOICES, 'none']).optional(),
+  q: z.string().trim().min(1).max(100).optional(),
+});
+
 module.exports = {
   isHttpUrl,
   httpUrlField,
   userIdParamsSchema,
   createProfileSchema,
   updateProfileSchema,
+  declarationSchema,
+  listStudentsQuerySchema,
 };

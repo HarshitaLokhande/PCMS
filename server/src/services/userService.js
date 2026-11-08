@@ -5,6 +5,7 @@ const Category = require('../models/Category');
 const { audit } = require('./auditService');
 const { AUDIT_ACTIONS } = require('../utils/auditActions');
 const { generateTempPassword } = require('../utils/tempPassword');
+const { escapeRegex } = require('../utils/escapeRegex');
 const { badRequest, conflict, forbidden, notFound } = require('../utils/AppError');
 
 const BCRYPT_ROUNDS = 10;
@@ -20,8 +21,6 @@ const ID_FIELDS = ['departmentId', 'categoryId'];
 const PUBLIC_FIELDS = 'name email role departmentId categoryId active createdAt updatedAt';
 
 const sameId = (a, b) => String(a ?? '') === String(b ?? '');
-
-const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const manageableBy = (actor) => MANAGEABLE_ROLES[actor.role] || [];
 
