@@ -4,6 +4,7 @@ const userService = require('../services/userService');
 
 const createUser = asyncHandler(async (req, res) => {
   const { user, temporaryPassword } = await userService.createUser(req.validated.body, req.user);
+  res.set('Cache-Control', 'no-store');
   return ok(res, { user, temporaryPassword }, 201);
 });
 

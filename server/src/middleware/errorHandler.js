@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const multer = require('multer');
 const { ZodError } = require('zod');
 const { JsonWebTokenError } = require('jsonwebtoken');
 const config = require('../config/env');
@@ -53,6 +54,17 @@ function mapError(err) {
   }
   if (err && err.type === 'entity.too.large') {
     return { status: 413, code: 'PAYLOAD_TOO_LARGE', message: 'Request body is too large', details: null };
+  }
+  if (err instanceof multer.MulterError) {
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return { status: 413, code: 'PAYLOAD_TOO_LARGE', message: 'The file is too large', details: null };
+    }
+    return {
+      status: 400,
+      code: 'VALIDATION_ERROR',
+      message: err.message,
+      details: err.field ? [{ path: err.field, message: err.message }] : null,
+    };
   }
   return null;
 }

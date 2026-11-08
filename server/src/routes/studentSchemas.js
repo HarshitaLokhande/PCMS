@@ -123,6 +123,13 @@ const listStudentsQuerySchema = paginationQuerySchema.extend({
 module.exports = {
   isHttpUrl,
   httpUrlField,
+  nameField,
+  enrollmentNoField,
+  batchField,
+  completedSemestersField,
+  cgpaField,
+  percentField,
+  backlogsField,
   userIdParamsSchema,
   createProfileSchema,
   updateProfileSchema,

@@ -1,6 +1,7 @@
 const asyncHandler = require('../utils/asyncHandler');
 const { ok } = require('../utils/response');
 const studentService = require('../services/studentService');
+const importService = require('../services/importService');
 
 const createProfile = asyncHandler(async (req, res) => {
   const profile = await studentService.createProfile(req.validated.body, req.user);
@@ -45,6 +46,13 @@ const listStudents = asyncHandler(async (req, res) => {
   return ok(res, items, 200, meta);
 });
 
+// D54: 207 when any row failed, even if no row was valid. The report carries temporary passwords.
+const importStudents = asyncHandler(async (req, res) => {
+  const report = await importService.importStudents(req.file.buffer, req.user);
+  res.set('Cache-Control', 'no-store');
+  return ok(res, report, report.summary.failed > 0 ? 207 : 200);
+});
+
 module.exports = {
   createProfile,
   getMyProfile,
@@ -53,4 +61,5 @@ module.exports = {
   recordDeclaration,
   verifyProfile,
   listStudents,
+  importStudents,
 };

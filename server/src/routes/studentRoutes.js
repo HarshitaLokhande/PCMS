@@ -3,6 +3,7 @@ const validate = require('../middleware/validate');
 const authenticate = require('../middleware/authenticate');
 const requireRole = require('../middleware/requireRole');
 const forbidSelfStatusChange = require('../middleware/forbidSelfStatusChange');
+const { csvUpload } = require('../middleware/csvUpload');
 const {
   userIdParamsSchema,
   createProfileSchema,
@@ -20,6 +21,8 @@ const targetStudentId = (req) => req.validated.params.userId.toLowerCase();
 // D56: staff do not edit profiles in version 1; volunteers see students only through queue entries (D57).
 router.use(authenticate);
 
+// Declared before the /:userId routes. The role check runs before multer reads the upload.
+router.post('/import', requireRole('admin', 'po', 'coordinator'), csvUpload, students.importStudents);
 router.post('/', requireRole('student'), validate({ body: createProfileSchema }), students.createProfile);
 router.get(
   '/',
