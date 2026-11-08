@@ -15,7 +15,7 @@ const projectSchema = new mongoose.Schema(
 const studentProfileSchema = new mongoose.Schema(
   {
     userId: { type: ObjectId, ref: 'User', required: true },
-    enrollmentNo: { type: String, required: true, trim: true },
+    enrollmentNo: { type: String, required: true, trim: true, uppercase: true },
     programmeId: { type: ObjectId, ref: 'Programme', required: true },
     categoryId: { type: ObjectId, ref: 'Category', required: true },
     departmentId: { type: ObjectId, ref: 'Department', required: true },

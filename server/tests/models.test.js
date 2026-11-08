@@ -149,6 +149,26 @@ describe('StudentProfile', () => {
     await expectDuplicateKey(StudentProfile.create(buildStudentProfile({ enrollmentNo: 'ENR-001' })));
   });
 
+  it('stores enrollmentNo in uppercase', async () => {
+    const profile = await StudentProfile.create(buildStudentProfile({ enrollmentNo: 'enr-abc-01' }));
+    const stored = await StudentProfile.findById(profile._id).lean();
+    expect(stored.enrollmentNo).toBe('ENR-ABC-01');
+  });
+
+  it('finds a profile by lowercase enrollmentNo', async () => {
+    const profile = await StudentProfile.create(buildStudentProfile({ enrollmentNo: 'ENR-ABC-02' }));
+    const found = await StudentProfile.findOne({ enrollmentNo: 'enr-abc-02' }).lean();
+    expect(found).not.toBeNull();
+    expect(found._id.toString()).toBe(profile._id.toString());
+  });
+
+  it('rejects a duplicate enrollmentNo that differs only in case', async () => {
+    await StudentProfile.create(buildStudentProfile({ enrollmentNo: 'ENR-ABC-03' }));
+    await expectDuplicateKey(
+      StudentProfile.create(buildStudentProfile({ enrollmentNo: 'enr-abc-03' }))
+    );
+  });
+
   it('rejects cgpa 11', async () => {
     await expectInvalid(StudentProfile.create(buildStudentProfile({ cgpa: 11 })), 'cgpa');
   });
