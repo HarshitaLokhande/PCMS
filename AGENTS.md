@@ -18,7 +18,7 @@ If two documents disagree, or a document disagrees with these instructions, stop
 
 ## Stack
 
-Backend: Node.js, Express, MongoDB with Mongoose, Zod, Socket.io, Nodemailer, node-cron, pdf-parse, multer (memory storage), bcryptjs, jsonwebtoken, helmet, express-rate-limit, Jest and Supertest, cors, dotenv, mongodb-memory-server, nodemon, cross-env.
+Backend: Node.js, Express, MongoDB with Mongoose, Zod, Socket.io, Nodemailer, node-cron, pdf-parse, multer (memory storage), bcryptjs, jsonwebtoken, helmet, express-rate-limit, Jest and Supertest, cors, dotenv, mongodb-memory-server, nodemon, cross-env, csv-parse.
 Frontend: React with Vite (JavaScript), Tailwind CSS, react-router-dom, Recharts. Socket.io client comes on Day 8.
 Do not add other frameworks or libraries without asking.
 
@@ -79,3 +79,10 @@ Do not add other frameworks or libraries without asking.
 - The page itself never scrolls sideways. Wide content (tables, long text, charts) scrolls inside its own container. Buttons and links are at least 40px tall, form inputs use text-base (16px) so phones do not zoom, forms are one column on phones, and dialogs fit the screen height and scroll inside.
 - Do not create .env or .env.local files. Only client/.env.example holds placeholder names.
 - Installed: React 19, Vite 8, Tailwind CSS 4 (use Tailwind 4 class names), react-router-dom 7, oxlint. Add socket.io-client on Day 8 only.
+
+## Student module conventions (added Day 3)
+- A student's id in routes and in studentId fields is the student's user id.
+- departmentId and categoryId of a profile and of the student's user record are derived from the programme on the server. Never read them, or verified, verifiedBy, verifiedAt, role or declaration time, from a request body.
+- Staff reach student records only through services/studentScopeService.js. Do not write scope checks anywhere else.
+- Any URL stored from user input must be http or https (reject javascript: and other schemes).
+- Responses that contain temporary passwords set Cache-Control: no-store, and the passwords are never logged or audited.
