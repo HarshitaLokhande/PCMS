@@ -11,10 +11,12 @@ import ForbiddenPage from './pages/ForbiddenPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 import PlaceholderPage from './pages/PlaceholderPage.jsx'
+import ProfilePage from './pages/ProfilePage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
 
 const BUILT_PAGES = {
   '/dashboard': DashboardPage,
+  '/profile': ProfilePage,
   [CHANGE_PASSWORD_PATH]: ChangePasswordPage,
 }
 

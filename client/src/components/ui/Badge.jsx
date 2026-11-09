@@ -6,10 +6,11 @@ const tones = {
   blue: 'bg-blue-50 text-blue-800 ring-blue-600/20',
 }
 
-export default function Badge({ tone = 'grey', children }) {
+// wrap lets long user text (such as a skill) break onto several lines instead of overflowing.
+export default function Badge({ tone = 'grey', wrap = false, children }) {
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-medium whitespace-nowrap ring-1 ring-inset ${tones[tone] ?? tones.grey}`}
+      className={`inline-flex max-w-full items-center rounded-full px-2.5 py-0.5 text-sm font-medium ring-1 ring-inset ${wrap ? 'wrap-anywhere' : 'whitespace-nowrap'} ${tones[tone] ?? tones.grey}`}
     >
       {children}
     </span>

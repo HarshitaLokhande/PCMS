@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, errorMessage } from '../api/client.js'
+import StudentChecklist from '../components/students/StudentChecklist.jsx'
 import { Alert, Badge, Card, LoadingState, PageHeader } from '../components/ui'
 import { useAuth } from '../hooks/useAuth.js'
 import { roleLabel } from '../utils/roles.js'
@@ -31,6 +32,7 @@ export default function DashboardPage() {
     <>
       <PageHeader title={`Welcome, ${user.name}`} />
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
+        {user.role === 'student' && <StudentChecklist className="md:col-span-2" />}
         <Card title="Your role">
           <Badge tone="blue">{roleLabel(user.role)}</Badge>
         </Card>
