@@ -13,6 +13,16 @@ const upload = multer({
 
 const invalidFile = (message) => badRequest(message, [{ path: 'file', message }]);
 
+const singleCsvFile = upload.single('file');
+
+// D62: a cut-off or malformed multipart body reaches us as a plain Error, which must not become a 500.
+function readUpload(req, res, next) {
+  singleCsvFile(req, res, (err) => {
+    if (!err || err instanceof multer.MulterError) return next(err);
+    return next(invalidFile('The upload could not be read'));
+  });
+}
+
 function checkCsvFile(req, res, next) {
   const { file } = req;
   if (!file) return next(invalidFile('Attach a CSV file in the field "file"'));
@@ -27,6 +37,6 @@ function checkCsvFile(req, res, next) {
   return next();
 }
 
-const csvUpload = [upload.single('file'), checkCsvFile];
+const csvUpload = [readUpload, checkCsvFile];
 
 module.exports = { csvUpload, MAX_CSV_BYTES };

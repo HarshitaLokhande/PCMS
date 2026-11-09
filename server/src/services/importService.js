@@ -11,6 +11,7 @@ const { AUDIT_ACTIONS } = require('../utils/auditActions');
 const { generateTempPassword } = require('../utils/tempPassword');
 const logger = require('../utils/logger');
 const { badRequest } = require('../utils/AppError');
+const { escapeRegex } = require('../utils/escapeRegex');
 const { emailField } = require('../routes/authSchemas');
 const {
   nameField,
@@ -159,12 +160,17 @@ async function cached(map, key, load) {
   return map.get(key);
 }
 
-const findDepartment = (name, ctx) =>
-  cached(ctx.departments, name, () => Department.findOne({ name, active: true }).select('_id').lean());
+// D62: names match trimmed and in any letter case. Up to two matches are loaded so an ambiguous name is reported, not guessed.
+const nameMatch = (name) => ({ $regex: `^${escapeRegex(name)}$`, $options: 'i' });
 
-const findProgramme = (departmentId, name, ctx) =>
-  cached(ctx.programmes, `${departmentId}:${name}`, () =>
-    Programme.findOne({ departmentId, name, active: true }).lean()
+const findDepartments = (name, ctx) =>
+  cached(ctx.departments, name.toLowerCase(), () =>
+    Department.find({ name: nameMatch(name), active: true }).select('_id').limit(2).lean()
+  );
+
+const findProgrammes = (departmentId, name, ctx) =>
+  cached(ctx.programmes, `${departmentId}:${name.toLowerCase()}`, () =>
+    Programme.find({ departmentId, name: nameMatch(name), active: true }).limit(2).lean()
   );
 
 // Only a strict true counts: a scope check left un-awaited is a truthy Promise and must not let a row in.
@@ -260,12 +266,15 @@ function saveErrorOf(err) {
 }
 
 async function saveRow(row, ctx) {
-  const department = await findDepartment(row.department, ctx);
-  if (!department) return failure([{ field: 'department', message: 'Unknown or inactive department' }]);
-  const programme = await findProgramme(department._id, row.programme, ctx);
-  if (!programme) {
+  const departments = await findDepartments(row.department, ctx);
+  if (departments.length === 0) return failure([{ field: 'department', message: 'Unknown or inactive department' }]);
+  if (departments.length > 1) return failure([{ field: 'department', message: 'Department name is ambiguous' }]);
+  const programmes = await findProgrammes(departments[0]._id, row.programme, ctx);
+  if (programmes.length === 0) {
     return failure([{ field: 'programme', message: 'Unknown or inactive programme in this department' }]);
   }
+  if (programmes.length > 1) return failure([{ field: 'programme', message: 'Programme name is ambiguous' }]);
+  const [programme] = programmes;
   if (!(await isInScope(programme, ctx))) return failure([{ field: 'programme', message: 'Outside your scope' }]);
   if (row.completedSemesters > programme.durationSemesters) {
     const message = `Cannot be more than the programme duration of ${programme.durationSemesters} semesters`;

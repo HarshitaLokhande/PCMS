@@ -268,6 +268,61 @@ describe('POST /api/students/import: row errors', () => {
     expect(res.body.data.summary.created).toBe(1);
   });
 
+  it('matches department and programme names in any letter case after trimming, with regex characters taken literally', async () => {
+    const special = await Programme.create(
+      buildProgramme({ name: 'M.Tech IT (2-Year)', departmentId: dept._id, categoryId: tech._id, durationSemesters: 4 })
+    );
+    const res = await upload(
+      admin,
+      csv(
+        row(1, { department: 'information technology', programme: 'm.tech it (2-year)' }),
+        row(2, { department: '  INFORMATION TECHNOLOGY  ', programme: ' mtech it ' }),
+        row(3, { department: 'information technology', programme: 'mxtech it (2-year)' }),
+        row(4, { department: 'Information.Technology' })
+      )
+    );
+
+    expect(res.status).toBe(207);
+    expect(res.body.data.imported.map((entry) => entry.email)).toEqual(['s1@college.edu', 's2@college.edu']);
+    expect(String((await profileOf('s1@college.edu')).programmeId)).toBe(String(special._id));
+    expect(String((await profileOf('s2@college.edu')).programmeId)).toBe(String(programme._id));
+    expect(errorsOf(res)).toEqual([
+      { line: 4, field: 'programme' },
+      { line: 5, field: 'department' },
+    ]);
+  });
+
+  it('gives an ambiguous-name row error when two active records match a name, and ignores inactive ones', async () => {
+    await Department.create(buildDepartment({ name: 'Data Science' }));
+    await Department.create(buildDepartment({ name: 'DATA SCIENCE' }));
+    await Programme.create(
+      buildProgramme({ name: 'MTech DS', departmentId: dept._id, categoryId: tech._id, durationSemesters: 4 })
+    );
+    await Programme.create(
+      buildProgramme({ name: 'MTECH DS', departmentId: dept._id, categoryId: tech._id, durationSemesters: 4 })
+    );
+    await Department.create(buildDepartment({ name: 'mechanical', active: false }));
+
+    const res = await upload(
+      admin,
+      csv(
+        row(1, { department: 'data science' }),
+        row(2, { programme: 'mtech ds' }),
+        row(3, { department: 'MECHANICAL', programme: 'btech mech' }),
+        row(4, { department: 'Data Science' })
+      )
+    );
+
+    expect(res.status).toBe(207);
+    expect(res.body.data.errors).toEqual([
+      { line: 2, field: 'department', message: 'Department name is ambiguous' },
+      { line: 3, field: 'programme', message: 'Programme name is ambiguous' },
+      { line: 5, field: 'department', message: 'Department name is ambiguous' },
+    ]);
+    expect(res.body.data.imported.map((entry) => entry.email)).toEqual(['s3@college.edu']);
+    expect(String((await profileOf('s3@college.edu')).programmeId)).toBe(String(otherDeptProgramme._id));
+  });
+
   it('rejects an inactive programme and completedSemesters beyond the programme duration', async () => {
     await Programme.updateOne({ _id: mgmtProgramme._id }, { active: false });
     const res = await upload(admin, csv(row(1, { programme: 'MBA IT' }), row(2, { completedSemesters: 5 })));
@@ -513,6 +568,52 @@ describe('POST /api/students/import: file and header checks', () => {
 
     expect(res.status).toBe(400);
     expect(res.body.code).toBe('VALIDATION_ERROR');
+  });
+
+  const UNREADABLE = {
+    code: 'VALIDATION_ERROR',
+    message: 'The upload could not be read',
+    details: [{ path: 'file', message: 'The upload could not be read' }],
+  };
+  const rawUpload = (contentType, body) =>
+    request(app).post('/api/students/import').set(authHeader(admin)).set('Content-Type', contentType).send(body);
+
+  it('gives 400 (not 500) for a multipart body cut off in the middle, without a stack', async () => {
+    const body = [
+      '--XyZboundary',
+      'Content-Disposition: form-data; name="file"; filename="students.csv"',
+      'Content-Type: text/csv',
+      '',
+      `${HEADER}\r\n${row(1).slice(0, 20)}`,
+    ].join('\r\n');
+    const res = await rawUpload('multipart/form-data; boundary=XyZboundary', body);
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual(UNREADABLE);
+    expect(JSON.stringify(res.body)).not.toMatch(/at .+\.js/);
+    expect(await User.countDocuments({ role: 'student' })).toBe(0);
+  });
+
+  it('gives 400 (not 500) for a malformed part header in a complete multipart body', async () => {
+    const body = [
+      '--XyZboundary',
+      'Content Disposition: form-data; name="file"; filename="students.csv"',
+      '',
+      csv(row(1)),
+      '--XyZboundary--',
+      '',
+    ].join('\r\n');
+    const res = await rawUpload('multipart/form-data; boundary=XyZboundary', body);
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual(UNREADABLE);
+  });
+
+  it('gives 400 (not 500) for a multipart Content-Type without a boundary', async () => {
+    const res = await rawUpload('multipart/form-data', 'name,email\r\nAsha,a@college.edu');
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual(UNREADABLE);
   });
 
   it('gives 400 when the file is sent in another field', async () => {
