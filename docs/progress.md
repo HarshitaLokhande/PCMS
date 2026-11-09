@@ -52,3 +52,13 @@ volunteer and student logins on the live site; phone layout while logged in.
 Known gaps: admin screens for organization, policy, accounts (API ready, use Postman);
 reset password on the live site needs Day 9 email; optional demo-accounts list on the login page.
 Next: Day 3 (student profile, declaration, verification, CSV import).
+
+## Day 3A (student profile, declaration, verification, import, backend): DONE
+Staff scope service (fail-closed for coordinators without a scope); student profile create, read, update
+with the verified reset (D51) and http(s)-only links; season declaration with active-session lookup;
+staff verification and student list; CSV import (100 rows, 207 with line numbers, temporary passwords
+once, case-insensitive names); demo profiles in the seed. Tests: 20 suites, 581 tests, all passing.
+Decisions D49 to D64 in decisions.md.
+Known gaps: Excel import (CSV only), staff cannot edit a profile or unverify, resume text on Day 10,
+assignment CRUD routes (Day 4 and 7), live database not yet re-seeded with profiles.
+Next: Day 3B (student and staff screens), then Day 4 (companies and drives).
