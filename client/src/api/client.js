@@ -2,6 +2,7 @@ import { API_URL } from './config.js'
 import { clearToken, getToken } from '../utils/tokenStorage.js'
 
 export const NETWORK_ERROR_MESSAGE = 'Cannot reach the server. Check your connection and try again.'
+export const TIMEOUT_MESSAGE = 'The server took too long to answer. Please try again.'
 const GENERIC_ERROR_MESSAGE = 'Something went wrong. Please try again.'
 
 export class ApiError extends Error {
@@ -21,6 +22,32 @@ export function setUnauthorizedHandler(fn) {
 }
 
 const networkError = () => new ApiError(0, 'NETWORK_ERROR', NETWORK_ERROR_MESSAGE)
+const timeoutError = () => new ApiError(0, 'TIMEOUT', TIMEOUT_MESSAGE)
+
+// One signal that aborts when the caller aborts or when timeoutMs passes. cleanup() must always run.
+function withTimeout(callerSignal, timeoutMs) {
+  if (!timeoutMs) return { signal: callerSignal, timedOut: () => false, cleanup: () => {} }
+
+  const controller = new AbortController()
+  let didTimeOut = false
+  const abortFromCaller = () => controller.abort(callerSignal.reason)
+  if (callerSignal?.aborted) controller.abort(callerSignal.reason)
+  else callerSignal?.addEventListener('abort', abortFromCaller, { once: true })
+
+  const timer = setTimeout(() => {
+    didTimeOut = true
+    controller.abort()
+  }, timeoutMs)
+
+  return {
+    signal: controller.signal,
+    timedOut: () => didTimeOut,
+    cleanup: () => {
+      clearTimeout(timer)
+      callerSignal?.removeEventListener('abort', abortFromCaller)
+    },
+  }
+}
 
 // Returns null for an empty body and undefined when the body is not JSON.
 async function readJson(response) {
@@ -34,29 +61,39 @@ async function readJson(response) {
 }
 
 // handleUnauthorized: false leaves a 401 to the caller (no token clearing, no logout), see D47.
+// FormData is sent untouched without a Content-Type, so the browser adds the multipart boundary (D65).
 export async function request(
   path,
-  { method = 'GET', body, auth = true, signal, handleUnauthorized = true } = {}
+  { method = 'GET', body, auth = true, signal, timeoutMs, handleUnauthorized = true } = {}
 ) {
+  const isFormData = body instanceof FormData
   const headers = { Accept: 'application/json' }
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (body !== undefined && !isFormData) headers['Content-Type'] = 'application/json'
   const token = auth ? getToken() : null
   if (token) headers.Authorization = `Bearer ${token}`
 
+  let requestBody
+  if (isFormData) requestBody = body
+  else if (body !== undefined) requestBody = JSON.stringify(body)
+
+  const abort = withTimeout(signal, timeoutMs)
   let response
   let payload
   try {
     response = await fetch(`${API_URL}/api${path}`, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal,
+      body: requestBody,
+      signal: abort.signal,
     })
     payload = await readJson(response)
   } catch (error) {
+    if (abort.timedOut()) throw timeoutError()
     // Callers cancel on unmount; that is not a network failure.
     if (error?.name === 'AbortError') throw error
     throw networkError()
+  } finally {
+    abort.cleanup()
   }
 
   if (payload === undefined) throw networkError()

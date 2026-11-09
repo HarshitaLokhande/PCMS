@@ -86,3 +86,9 @@ Do not add other frameworks or libraries without asking.
 - Staff reach student records only through services/studentScopeService.js. Do not write scope checks anywhere else.
 - Any URL stored from user input must be http or https (reject javascript: and other schemes).
 - Responses that contain temporary passwords set Cache-Control: no-store, and the passwords are never logged or audited.
+
+## Client conventions (added Day 3B)
+- Show every date and time in IST (Asia/Kolkata) through client/src/utils/dates.js. Never convert to the browser's local time.
+- Render a user-supplied link as a clickable anchor only after checking that it starts with http:// or https:// (add rel="noopener noreferrer" and target="_blank"); otherwise show it as plain text.
+- Never put passwords, tokens or personal data into localStorage, sessionStorage, URLs or console output. Temporary passwords live only in component state.
+- When unsure about a response shape, read the server code in server/src (do not change it).

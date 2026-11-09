@@ -6,10 +6,13 @@ import {
   ButtonLink,
   Card,
   EmptyState,
+  FileInput,
   Input,
   LoadingState,
   Modal,
   PageHeader,
+  Pagination,
+  RadioGroup,
   Select,
   Spinner,
   Table,
@@ -36,6 +39,15 @@ const programmeOptions = [
   { value: 'p3', label: 'Sample option three' },
 ]
 
+const radioOptions = [
+  { value: 'one', label: 'Sample option one', description: 'A short description that explains this choice.' },
+  { value: 'two', label: 'Sample option two', description: 'A longer description that wraps onto a second line on narrow phone screens without pushing the page sideways.' },
+  { value: 'three', label: 'Sample option three' },
+]
+
+const SAMPLE_TOTAL = 137
+const SAMPLE_LIMIT = 20
+
 function Row({ children }) {
   return <div className="flex flex-wrap items-center gap-3">{children}</div>
 }
@@ -46,6 +58,10 @@ export default function ComponentsPage() {
   const [email, setEmail] = useState('not-an-email')
   const [password, setPassword] = useState('')
   const [programme, setProgramme] = useState('')
+  const [page, setPage] = useState(1)
+  const [file, setFile] = useState(null)
+  const [choice, setChoice] = useState('one')
+  const [emptyChoice, setEmptyChoice] = useState('')
 
   return (
     <div className="min-h-dvh bg-gray-100">
@@ -186,6 +202,52 @@ export default function ComponentsPage() {
 
         <Card title="Loading table">
           <Table columns={sampleColumns} rows={sampleRows} rowKey="id" loading />
+        </Card>
+
+        <Card title="Pagination">
+          <div className="space-y-6">
+            <Pagination page={page} limit={SAMPLE_LIMIT} total={SAMPLE_TOTAL} onPageChange={setPage} />
+            <div className="rounded-md border border-dashed border-gray-300 p-3">
+              <p className="mb-3 text-sm text-gray-600">Single page (both buttons disabled):</p>
+              <Pagination page={1} limit={SAMPLE_LIMIT} total={7} onPageChange={() => {}} />
+            </div>
+            <p className="text-sm text-gray-600">With total 0 the component renders nothing.</p>
+            <Pagination page={1} limit={SAMPLE_LIMIT} total={0} onPageChange={() => {}} />
+          </div>
+        </Card>
+
+        <Card title="File input">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <FileInput
+              label="Student CSV"
+              accept=".csv,text/csv"
+              file={file}
+              onChange={setFile}
+              hint="CSV only. The file stays on this page until you upload it."
+            />
+            <FileInput
+              label="File input (with error)"
+              accept=".csv,text/csv"
+              file={null}
+              onChange={() => {}}
+              error="Choose a CSV file."
+            />
+            <FileInput label="Disabled file input" file={null} onChange={() => {}} disabled />
+          </div>
+        </Card>
+
+        <Card title="Radio group">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            <RadioGroup legend="Sample choice" options={radioOptions} value={choice} onChange={setChoice} required />
+            <RadioGroup
+              legend="Sample choice (with error)"
+              options={radioOptions}
+              value={emptyChoice}
+              onChange={setEmptyChoice}
+              error="Choose one option."
+            />
+            <RadioGroup legend="Disabled group" options={radioOptions.slice(0, 2)} value="two" disabled />
+          </div>
         </Card>
 
         <Card title="Modal">
