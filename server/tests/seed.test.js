@@ -1,10 +1,12 @@
 const request = require('supertest');
 const app = require('../src/app');
 const Category = require('../src/models/Category');
+const AuditLog = require('../src/models/AuditLog');
 const Department = require('../src/models/Department');
 const PolicyRule = require('../src/models/PolicyRule');
 const Programme = require('../src/models/Programme');
 const Session = require('../src/models/Session');
+const StudentProfile = require('../src/models/StudentProfile');
 const User = require('../src/models/User');
 const { _resetPolicyCacheForTests } = require('../src/services/policyService');
 const { resetLoginLimiterForTests } = require('../src/middleware/rateLimiters');
@@ -23,10 +25,17 @@ const EXPECTED_USERS = [
   { email: 'vol1@pcms.demo', role: 'volunteer', department: 'Information Technology' },
   { email: 'vol2@pcms.demo', role: 'volunteer', department: 'Information Technology' },
   { email: 'training@pcms.demo', role: 'training' },
-  { email: 'student1@pcms.demo', role: 'student' },
-  { email: 'student2@pcms.demo', role: 'student' },
-  { email: 'student3@pcms.demo', role: 'student' },
-  { email: 'student4@pcms.demo', role: 'student' },
+  { email: 'student1@pcms.demo', role: 'student', department: 'Information Technology', category: 'Technical' },
+  { email: 'student2@pcms.demo', role: 'student', department: 'Information Technology', category: 'Technical' },
+  { email: 'student3@pcms.demo', role: 'student', department: 'Information Technology', category: 'Technical' },
+  { email: 'student4@pcms.demo', role: 'student', department: 'Management Studies', category: 'Management' },
+];
+
+const EXPECTED_PROFILES = [
+  { email: 'student1@pcms.demo', programme: 'B.Tech + M.Tech IT (5-year integrated)', enrollmentNo: 'IT21001', verifiedBy: 'po.tech@pcms.demo' },
+  { email: 'student2@pcms.demo', programme: 'M.Tech IT (2-year)', enrollmentNo: 'IT22002', verifiedBy: 'po.tech@pcms.demo' },
+  { email: 'student3@pcms.demo', programme: 'B.Tech + M.Tech IT (5-year integrated)', enrollmentNo: 'IT21003', verifiedBy: null },
+  { email: 'student4@pcms.demo', programme: 'MBA (2-year)', enrollmentNo: 'MG22004', verifiedBy: 'po.mgmt@pcms.demo' },
 ];
 
 const EXPECTED_PROGRAMMES = [
@@ -45,6 +54,7 @@ beforeAll(async () => {
     Department.init(),
     Programme.init(),
     Session.init(),
+    StudentProfile.init(),
     User.init(),
   ]);
 });
@@ -80,6 +90,7 @@ describe('first run', () => {
       programmes: { created: 4, existing: 0 },
       sessions: { created: 1, existing: 0 },
       users: { created: 12, existing: 0 },
+      profiles: { created: 4, existing: 0 },
     });
     expect(await collectionCounts()).toEqual({
       policyRules: 16,
@@ -152,6 +163,139 @@ describe('first run', () => {
   });
 });
 
+describe('student profiles', () => {
+  const loadProfile = async (email) => {
+    const user = await User.findOne({ email }).lean();
+    return { user, profile: await StudentProfile.findOne({ userId: user._id }).lean() };
+  };
+
+  it('creates the four demo profiles for batch 2027 with the given marks and skills', async () => {
+    await seedAll();
+
+    expect(await StudentProfile.countDocuments()).toBe(4);
+    const { profile: s1 } = await loadProfile('student1@pcms.demo');
+    expect(s1).toMatchObject({
+      batch: 2027,
+      completedSemesters: 8,
+      cgpa: 8.4,
+      tenthPercent: 88.5,
+      twelfthPercent: 85.2,
+      activeBacklogs: 0,
+      clearedBacklogs: 0,
+      skills: ['JavaScript', 'React', 'Node.js'],
+    });
+    const { profile: s2 } = await loadProfile('student2@pcms.demo');
+    expect(s2).toMatchObject({ completedSemesters: 2, cgpa: 6.9, activeBacklogs: 1, clearedBacklogs: 2, skills: ['Python', 'SQL'] });
+    const { profile: s3 } = await loadProfile('student3@pcms.demo');
+    expect(s3).toMatchObject({ cgpa: 7.8, tenthPercent: 80, twelfthPercent: 78, skills: ['Java'] });
+    const { profile: s4 } = await loadProfile('student4@pcms.demo');
+    expect(s4).toMatchObject({ cgpa: 8.1, tenthPercent: 84, twelfthPercent: 82, skills: ['Excel', 'Marketing'] });
+    expect(await StudentProfile.distinct('batch')).toEqual([2027]);
+  });
+
+  it('takes department and category from the programme and copies them to the user record', async () => {
+    await seedAll();
+
+    for (const expected of EXPECTED_PROFILES) {
+      const { user, profile } = await loadProfile(expected.email);
+      const programme = await Programme.findOne({ name: expected.programme }).lean();
+      expect(profile.programmeId.toString()).toBe(programme._id.toString());
+      expect(profile.departmentId.toString()).toBe(programme.departmentId.toString());
+      expect(profile.categoryId.toString()).toBe(programme.categoryId.toString());
+      expect(user.departmentId.toString()).toBe(profile.departmentId.toString());
+      expect(user.categoryId.toString()).toBe(profile.categoryId.toString());
+    }
+  });
+
+  it('leaves student3 unverified and marks the others verified by the right PO', async () => {
+    await seedAll();
+
+    for (const expected of EXPECTED_PROFILES) {
+      const { profile } = await loadProfile(expected.email);
+      if (expected.verifiedBy === null) {
+        expect(profile.verified).toBe(false);
+        expect(profile.verifiedBy).toBeUndefined();
+        expect(profile.verifiedAt).toBeUndefined();
+      } else {
+        const po = await User.findOne({ email: expected.verifiedBy }).lean();
+        expect(profile.verified).toBe(true);
+        expect(profile.verifiedBy.toString()).toBe(po._id.toString());
+        expect(profile.verifiedAt).toBeInstanceOf(Date);
+      }
+    }
+  });
+
+  it('records an agree declaration for the 2026-27 session on every profile', async () => {
+    await seedAll();
+
+    const session = await Session.findOne({ name: '2026-27' }).lean();
+    for (const { email } of EXPECTED_PROFILES) {
+      const { profile } = await loadProfile(email);
+      expect(profile.declaration.sessionId.toString()).toBe(session._id.toString());
+      expect(profile.declaration.choice).toBe('agree');
+      expect(profile.declaration.at).toBeInstanceOf(Date);
+    }
+  });
+
+  it('stores enrollment numbers in upper case', async () => {
+    await seedAll();
+
+    const numbers = (await StudentProfile.find().lean()).map((p) => p.enrollmentNo).sort();
+    expect(numbers).toEqual(['IT21001', 'IT21003', 'IT22002', 'MG22004']);
+    for (const n of numbers) expect(n).toBe(n.toUpperCase());
+  });
+
+  it('writes no audit entries', async () => {
+    await seedAll();
+
+    expect(await AuditLog.countDocuments()).toBe(0);
+  });
+
+  it('a second run creates no profiles', async () => {
+    await seedAll();
+    _resetPolicyCacheForTests();
+
+    const summary = await seedAll();
+
+    expect(summary.profiles).toEqual({ created: 0, existing: 4 });
+    expect(await StudentProfile.countDocuments()).toBe(4);
+  });
+
+  it('does not overwrite an edited profile', async () => {
+    await seedAll();
+    const { user } = await loadProfile('student3@pcms.demo');
+    const profile = await StudentProfile.findOne({ userId: user._id });
+    profile.cgpa = 9.1;
+    profile.skills = ['Go'];
+    profile.enrollmentNo = 'it21099';
+    await profile.save();
+
+    await seedAll();
+
+    const after = await StudentProfile.findOne({ userId: user._id }).lean();
+    expect(after.cgpa).toBe(9.1);
+    expect(after.skills).toEqual(['Go']);
+    expect(after.enrollmentNo).toBe('IT21099');
+    expect(await StudentProfile.countDocuments()).toBe(4);
+  });
+
+  it('does not replace a department or category already set on the student user', async () => {
+    await seedAll();
+    const mgmtDept = await Department.findOne({ name: 'Management Studies' }).lean();
+    const mgmtCat = await Category.findOne({ name: 'Management' }).lean();
+    const user = await User.findOne({ email: 'student1@pcms.demo' });
+    user.departmentId = mgmtDept._id;
+    user.categoryId = mgmtCat._id;
+    await user.save();
+
+    await seedAll();
+
+    const after = await User.findOne({ email: 'student1@pcms.demo' }).lean();
+    expect(after.departmentId.toString()).toBe(mgmtDept._id.toString());
+    expect(after.categoryId.toString()).toBe(mgmtCat._id.toString());
+  });
+});
+
 describe('login', () => {
   it('every demo user logs in through POST /api/auth/login and gets the right role', async () => {
     await seedAll();
@@ -182,8 +326,10 @@ describe('idempotency', () => {
       programmes: { created: 0, existing: 4 },
       sessions: { created: 0, existing: 1 },
       users: { created: 0, existing: 12 },
+      profiles: { created: 0, existing: 4 },
     });
     expect(await collectionCounts()).toEqual(before);
+    expect(await StudentProfile.countDocuments()).toBe(4);
   });
 
   it('does not overwrite a changed demo user name or password', async () => {
@@ -243,6 +389,7 @@ describe('SEED_DEMO_PASSWORD', () => {
       sessions: 0,
       users: 0,
     });
+    expect(await StudentProfile.countDocuments()).toBe(0);
   });
 
   it('a blank value is treated as missing', async () => {

@@ -17,6 +17,7 @@ const Category = require('../src/models/Category');
 const Department = require('../src/models/Department');
 const Programme = require('../src/models/Programme');
 const Session = require('../src/models/Session');
+const StudentProfile = require('../src/models/StudentProfile');
 const User = require('../src/models/User');
 const { seedDefaultPolicy } = require('../src/services/policyService');
 const { parseDateToUtc } = require('../src/utils/dates');
@@ -82,6 +83,66 @@ const DEMO_USERS = [
   { name: 'Demo Student 4', email: 'student4@pcms.demo', role: 'student' },
 ];
 
+// Department and category come from the programme (D50). verifiedBy is the PO's email.
+const DEMO_PROFILES = [
+  {
+    email: 'student1@pcms.demo',
+    programme: 'B.Tech + M.Tech IT (5-year integrated)',
+    enrollmentNo: 'IT21001',
+    batch: 2027,
+    completedSemesters: 8,
+    cgpa: 8.4,
+    tenthPercent: 88.5,
+    twelfthPercent: 85.2,
+    activeBacklogs: 0,
+    clearedBacklogs: 0,
+    skills: ['JavaScript', 'React', 'Node.js'],
+    verifiedBy: 'po.tech@pcms.demo',
+  },
+  {
+    email: 'student2@pcms.demo',
+    programme: 'M.Tech IT (2-year)',
+    enrollmentNo: 'IT22002',
+    batch: 2027,
+    completedSemesters: 2,
+    cgpa: 6.9,
+    tenthPercent: 72,
+    twelfthPercent: 70,
+    activeBacklogs: 1,
+    clearedBacklogs: 2,
+    skills: ['Python', 'SQL'],
+    verifiedBy: 'po.tech@pcms.demo',
+  },
+  {
+    email: 'student3@pcms.demo',
+    programme: 'B.Tech + M.Tech IT (5-year integrated)',
+    enrollmentNo: 'IT21003',
+    batch: 2027,
+    completedSemesters: 8,
+    cgpa: 7.8,
+    tenthPercent: 80,
+    twelfthPercent: 78,
+    activeBacklogs: 0,
+    clearedBacklogs: 0,
+    skills: ['Java'],
+    verifiedBy: null,
+  },
+  {
+    email: 'student4@pcms.demo',
+    programme: 'MBA (2-year)',
+    enrollmentNo: 'MG22004',
+    batch: 2027,
+    completedSemesters: 2,
+    cgpa: 8.1,
+    tenthPercent: 84,
+    twelfthPercent: 82,
+    activeBacklogs: 0,
+    clearedBacklogs: 0,
+    skills: ['Excel', 'Marketing'],
+    verifiedBy: 'po.mgmt@pcms.demo',
+  },
+];
+
 function readDemoPassword() {
   const password = process.env.SEED_DEMO_PASSWORD;
   if (password === undefined || password.trim() === '') {
@@ -120,6 +181,7 @@ async function seedAll() {
     programmes: newCounts(),
     sessions: newCounts(),
     users: newCounts(),
+    profiles: newCounts(),
   };
 
   const policy = await seedDefaultPolicy();
@@ -137,9 +199,10 @@ async function seedAll() {
     departmentIds[name] = doc._id;
   }
 
+  const programmes = {};
   for (const { name, department, category, durationSemesters } of PROGRAMMES) {
     const departmentId = departmentIds[department];
-    await findOrCreate(
+    programmes[name] = await findOrCreate(
       Programme,
       { departmentId, name },
       () => ({ name, departmentId, categoryId: categoryIds[category], durationSemesters }),
@@ -147,7 +210,7 @@ async function seedAll() {
     );
   }
 
-  await findOrCreate(
+  const session = await findOrCreate(
     Session,
     { name: SESSION.name },
     () => ({
@@ -158,8 +221,9 @@ async function seedAll() {
     summary.sessions
   );
 
+  const users = {};
   for (const { name, email, role, department, category } of DEMO_USERS) {
-    await findOrCreate(
+    users[email] = await findOrCreate(
       User,
       { email },
       async () => ({
@@ -173,6 +237,34 @@ async function seedAll() {
       }),
       summary.users
     );
+  }
+
+  const now = new Date();
+  for (const { email, programme, verifiedBy, ...values } of DEMO_PROFILES) {
+    const user = users[email];
+    const { _id: programmeId, departmentId, categoryId } = programmes[programme];
+    const profile = await findOrCreate(
+      StudentProfile,
+      { userId: user._id },
+      () => ({
+        ...values,
+        userId: user._id,
+        programmeId,
+        departmentId,
+        categoryId,
+        verified: Boolean(verifiedBy),
+        verifiedBy: verifiedBy ? users[verifiedBy]._id : undefined,
+        verifiedAt: verifiedBy ? now : undefined,
+        declaration: { sessionId: session._id, choice: 'agree', at: now },
+      }),
+      summary.profiles
+    );
+
+    if (!user.departmentId || !user.categoryId) {
+      if (!user.departmentId) user.departmentId = profile.departmentId;
+      if (!user.categoryId) user.categoryId = profile.categoryId;
+      await user.save();
+    }
   }
 
   return summary;
