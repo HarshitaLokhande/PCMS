@@ -3,6 +3,7 @@ const User = require('../models/User');
 const Department = require('../models/Department');
 const Category = require('../models/Category');
 const { audit } = require('./auditService');
+const { SYSTEM_EMAIL } = require('./systemUser');
 const { AUDIT_ACTIONS } = require('../utils/auditActions');
 const { generateTempPassword } = require('../utils/tempPassword');
 const { escapeRegex } = require('../utils/escapeRegex');
@@ -102,7 +103,7 @@ async function createUser(input, actor) {
 const emptyPage = (page, limit) => ({ items: [], meta: { page, limit, total: 0 } });
 
 async function listUsers({ page, limit, role, active, q }, actor) {
-  const filter = {};
+  const filter = { email: { $ne: SYSTEM_EMAIL } };
   if (active !== undefined) filter.active = active;
   if (role) filter.role = role;
 

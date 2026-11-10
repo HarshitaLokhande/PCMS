@@ -1,6 +1,7 @@
 const asyncHandler = require('../utils/asyncHandler');
 const { ok } = require('../utils/response');
 const driveService = require('../services/driveService');
+const lifecycle = require('../services/driveLifecycleService');
 
 const createDrive = asyncHandler(async (req, res) => {
   const drive = await driveService.createDrive(req.validated.body, req.user);
@@ -12,4 +13,43 @@ const updateDrive = asyncHandler(async (req, res) => {
   return ok(res, { drive });
 });
 
-module.exports = { createDrive, updateDrive };
+const publishDrive = asyncHandler(async (req, res) => {
+  const drive = await lifecycle.publish(req.validated.params.id, req.user);
+  return ok(res, { drive });
+});
+
+const closeDrive = asyncHandler(async (req, res) => {
+  const drive = await lifecycle.close(req.validated.params.id, req.user);
+  return ok(res, { drive });
+});
+
+const reopenDrive = asyncHandler(async (req, res) => {
+  const drive = await lifecycle.reopen(req.validated.params.id, req.validated.body, req.user);
+  return ok(res, { drive });
+});
+
+const unlockCriteria = asyncHandler(async (req, res) => {
+  const drive = await lifecycle.unlockCriteria(req.validated.params.id, req.validated.body, req.user);
+  return ok(res, { drive });
+});
+
+const lockCriteria = asyncHandler(async (req, res) => {
+  const drive = await lifecycle.lockCriteria(req.validated.params.id, req.user);
+  return ok(res, { drive });
+});
+
+const completeDrive = asyncHandler(async (req, res) => {
+  const drive = await lifecycle.complete(req.validated.params.id, req.user);
+  return ok(res, { drive });
+});
+
+module.exports = {
+  createDrive,
+  updateDrive,
+  publishDrive,
+  closeDrive,
+  reopenDrive,
+  unlockCriteria,
+  lockCriteria,
+  completeDrive,
+};

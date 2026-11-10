@@ -67,5 +67,6 @@ const driveSchema = new mongoose.Schema(
 
 driveSchema.index({ sessionId: 1, status: 1 });
 driveSchema.index({ ownerDepartmentId: 1, status: 1 });
+driveSchema.index({ status: 1, 'dates.registrationClosesAt': 1 });
 
 module.exports = mongoose.model('Drive', driveSchema);

@@ -130,4 +130,19 @@ const updateDriveSchema = z
   })
   .refine(hasAtLeastOneField, AT_LEAST_ONE);
 
-module.exports = { idParamsSchema, createDriveSchema, updateDriveSchema, driveDateField, MAX_TARGETS };
+const reasonField = z.string().trim().min(5).max(500);
+
+const emptyBodySchema = z.strictObject({});
+const reopenDriveSchema = z.strictObject({ reason: reasonField, registrationClosesAt: dateTimeField });
+const unlockCriteriaSchema = z.strictObject({ reason: reasonField });
+
+module.exports = {
+  idParamsSchema,
+  createDriveSchema,
+  updateDriveSchema,
+  emptyBodySchema,
+  reopenDriveSchema,
+  unlockCriteriaSchema,
+  driveDateField,
+  MAX_TARGETS,
+};

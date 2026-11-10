@@ -12,4 +12,11 @@ function isDriveOwner(user, drive) {
   return false;
 }
 
-module.exports = { isDriveOwner };
+// D83: the owner PO reopens a department drive; the admin reopens a university drive (and nothing else).
+function mayReopenRegistration(user, drive) {
+  if (!user || !drive) return false;
+  if (drive.level === 'university') return user.role === 'admin';
+  return user.role === 'po' && isDriveOwner(user, drive);
+}
+
+module.exports = { isDriveOwner, mayReopenRegistration };
