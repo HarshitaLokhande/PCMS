@@ -10,7 +10,26 @@ try {
 }
 
 const app = require('./src/app');
-const { connectDB } = require('./src/config/db');
+const { connectDB, disconnectDB } = require('./src/config/db');
+const { startJobs, stopJobs } = require('./src/jobs/registrationCloseJob');
+
+function handleShutdown(server) {
+  let shuttingDown = false;
+  return async (signal) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    logger.info(`${signal} received, shutting down`);
+    try {
+      await stopJobs();
+      await new Promise((resolve) => server.close(() => resolve()));
+      await disconnectDB();
+      process.exit(0);
+    } catch (err) {
+      logger.error(`Shutdown failed: ${(err && err.name) || 'Error'}`);
+      process.exit(1);
+    }
+  };
+}
 
 async function start() {
   try {
@@ -27,7 +46,12 @@ async function start() {
   });
   server.listen(config.port, () => {
     logger.info(`Server listening on port ${config.port}`);
+    startJobs();
   });
+
+  const shutdown = handleShutdown(server);
+  process.once('SIGTERM', shutdown);
+  process.once('SIGINT', shutdown);
 }
 
 start();
