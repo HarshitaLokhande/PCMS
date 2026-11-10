@@ -73,3 +73,14 @@ Known gaps: no Excel import, staff cannot edit a profile or unverify, resume tex
 top bar name updates only on reload; no in-app navigation warning on the import page;
 lost import passwords need a database fix until Day 9 email.
 Next: Day 4 (companies and drives).
+
+## Day 4A (companies and drives, backend): DONE
+Companies; drives with targets (server-derived department and category), dream flag (admin only),
+publish with criteria lock, close, reopen (setting-gated, reason, new close time), unlock and re-lock with
+reason, complete; registration closing in one function used by a 5-minute job and by request-time lazy
+checks; system user for automatic audit entries; role-scoped reads with target filtering (targetIndex kept);
+demo companies and drives in the seed. Tests: 25 suites, 841 tests, all passing.
+Decisions D79 to D97 in decisions.md.
+Known gaps: notifications for publish, reopen, unlock (Day 5), assignment CRUD routes (Day 7),
+frontend screens (Day 4B), live database not yet re-seeded with companies and drives.
+Next: Day 4B (screens), then Day 5 (rules engine and applications).
