@@ -1,6 +1,6 @@
 const { z } = require('zod');
-const { DRIVE_LEVELS } = require('../models/enums');
-const { objectIdSchema, dateTimeField } = require('../utils/zodHelpers');
+const { DRIVE_LEVELS, DRIVE_STATUSES } = require('../models/enums');
+const { objectIdSchema, paginationQuerySchema, dateTimeField } = require('../utils/zodHelpers');
 const { parseDateToUtc } = require('../utils/dates');
 
 const MAX_TARGETS = 20;
@@ -85,6 +85,13 @@ const updateShapes = buildShapes(z.strictObject);
 
 const idParamsSchema = z.object({ id: objectIdSchema });
 
+const listDrivesQuerySchema = paginationQuerySchema.extend({
+  status: z.enum(DRIVE_STATUSES).optional(),
+  level: z.enum(DRIVE_LEVELS).optional(),
+  sessionId: objectIdSchema.optional(),
+  companyId: objectIdSchema.optional(),
+});
+
 // A Draft may have no targets; publishing needs at least one (D84).
 const createDriveSchema = z.object({
   companyId: createShapes.companyId,
@@ -138,6 +145,7 @@ const unlockCriteriaSchema = z.strictObject({ reason: reasonField });
 
 module.exports = {
   idParamsSchema,
+  listDrivesQuerySchema,
   createDriveSchema,
   updateDriveSchema,
   emptyBodySchema,

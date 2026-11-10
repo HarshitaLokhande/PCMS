@@ -4,6 +4,7 @@ const authenticate = require('../middleware/authenticate');
 const requireRole = require('../middleware/requireRole');
 const {
   idParamsSchema,
+  listDrivesQuerySchema,
   createDriveSchema,
   updateDriveSchema,
   emptyBodySchema,
@@ -13,6 +14,12 @@ const {
 const drives = require('../controllers/driveController');
 
 const router = express.Router();
+
+const READ_ROLES = ['admin', 'po', 'coordinator', 'volunteer', 'student'];
+
+// Visibility, assignment scope and target filtering (D87, D27) are checked in the service through driveAccess.
+router.get('/', authenticate, requireRole(...READ_ROLES), validate({ query: listDrivesQuerySchema }), drives.listDrives);
+router.get('/:id', authenticate, requireRole(...READ_ROLES), validate({ params: idParamsSchema }), drives.getDrive);
 
 // Ownership (D83) is checked in the service through driveAccess.
 router.post(

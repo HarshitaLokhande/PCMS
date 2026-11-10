@@ -7,7 +7,9 @@ const Department = require('../models/Department');
 const Application = require('../models/Application');
 const { audit } = require('./auditService');
 const { getPolicy } = require('./policyService');
-const { isDriveOwner } = require('./driveAccess');
+const { isDriveOwner, loadDriveViewer, driveFilterFor, canViewDrive, visibleTargets } = require('./driveAccess');
+const { toDriveDto, registrationStatus } = require('./driveDto');
+const { closeExpiredDrives, closeIfExpired } = require('./driveLifecycleService');
 const { AUDIT_ACTIONS } = require('../utils/auditActions');
 const { badRequest, conflict, forbidden, notFound } = require('../utils/AppError');
 
@@ -35,61 +37,10 @@ const CRITERIA_LOCKED_MESSAGE = 'Criteria are locked. The owner must unlock them
 
 const sameId = (a, b) => a != null && b != null && String(a).toLowerCase() === String(b).toLowerCase();
 
-const toPlain = (doc) => (doc && typeof doc.toObject === 'function' ? doc.toObject() : doc);
-
 const fieldError = (path, message) => badRequest(message, [{ path, message }]);
 
 const pickDefined = (source, fields) =>
   Object.fromEntries(fields.filter((field) => source[field] !== undefined).map((field) => [field, source[field]]));
-
-function toTargetDto(target, targetIndex) {
-  return {
-    targetIndex,
-    departmentId: target.departmentId,
-    programmeId: target.programmeId,
-    categoryId: target.categoryId,
-    yearOfPassing: target.yearOfPassing,
-    minCgpa: target.minCgpa ?? null,
-    minTenth: target.minTenth ?? null,
-    minTwelfth: target.minTwelfth ?? null,
-    maxActiveBacklogs: target.maxActiveBacklogs ?? null,
-  };
-}
-
-// targets, when given, is an already built list of target DTOs (for example filtered by scope).
-function toDriveDto(drive, { company, targets } = {}) {
-  const plain = toPlain(drive);
-  const dates = plain.dates || {};
-  const instructions = plain.instructions || {};
-  return {
-    id: plain._id,
-    companyId: plain.companyId,
-    company: company ? { id: company._id, name: company.name } : null,
-    sessionId: plain.sessionId,
-    level: plain.level,
-    ownerDepartmentId: plain.ownerDepartmentId ?? null,
-    roleTitle: plain.roleTitle ?? null,
-    location: plain.location ?? null,
-    packageLpa: plain.packageLpa ?? null,
-    requiredSkills: plain.requiredSkills || [],
-    isDream: plain.isDream,
-    status: plain.status,
-    dates: {
-      registrationOpensAt: dates.registrationOpensAt ?? null,
-      registrationClosesAt: dates.registrationClosesAt ?? null,
-      driveDate: dates.driveDate ?? null,
-    },
-    instructions: {
-      dressCode: instructions.dressCode ?? null,
-      venue: instructions.venue ?? null,
-      notes: instructions.notes ?? null,
-    },
-    criteriaLocked: plain.criteriaLocked,
-    publishedAt: plain.publishedAt ?? null,
-    createdBy: plain.createdBy,
-    targets: targets ?? (plain.targets || []).map(toTargetDto),
-  };
-}
 
 async function loadCompany(companyId) {
   const company = await Company.findById(companyId).select('name').lean();
@@ -439,4 +390,83 @@ async function updateDrive(id, input, actor) {
   return toDriveDto(drive, { company });
 }
 
-module.exports = { toDriveDto, toTargetDto, createDrive, updateDrive };
+const STUDENT_HIDDEN_FIELDS = ['createdBy', 'criteriaLocked', 'publishedAt'];
+const ASSIGNED_ROLES = ['coordinator', 'volunteer'];
+
+// toDriveDto shows every target when none are given, so a read always passes a list.
+function toReadDto(drive, { company, targets, user, now }) {
+  const dto = {
+    ...toDriveDto(drive, { company, targets: Array.isArray(targets) ? targets : [] }),
+    ...registrationStatus(drive, now),
+  };
+  if (user.role === 'student') {
+    for (const field of STUDENT_HIDDEN_FIELDS) delete dto[field];
+  }
+  return dto;
+}
+
+// D87, D27: a student gets 404, a coordinator or volunteer 403 (also for a missing drive), others 404 or 403.
+function hiddenDriveError(user, drive) {
+  if (user.role === 'student') return notFound('Drive not found');
+  if (ASSIGNED_ROLES.includes(user.role)) return forbidden('You are not assigned to this drive');
+  if (!drive) return notFound('Drive not found');
+  return forbidden('This drive is outside your scope');
+}
+
+async function getDrive(id, user, now = new Date()) {
+  const drive = await closeIfExpired(id, now);
+  const viewer = await loadDriveViewer(user);
+  if (canViewDrive(viewer, drive) !== true) throw hiddenDriveError(user, drive);
+
+  const company = await Company.findById(drive.companyId).select('name').lean();
+  return toReadDto(drive, { company, targets: visibleTargets(viewer, drive), user, now });
+}
+
+const emptyPage = (page, limit) => ({ items: [], meta: { page, limit, total: 0 } });
+
+// One query for the companies of the whole page.
+async function loadCompaniesById(drives) {
+  if (drives.length === 0) return new Map();
+  const companyIds = [...new Set(drives.map((drive) => String(drive.companyId)))];
+  const companies = await Company.find({ _id: { $in: companyIds } })
+    .select('name')
+    .lean();
+  return new Map(companies.map((company) => [String(company._id), company]));
+}
+
+async function listDrives(query, user, now = new Date()) {
+  const { page, limit, status, level, sessionId, companyId } = query;
+  await closeExpiredDrives(now);
+
+  const viewer = await loadDriveViewer(user);
+  const scopeFilter = driveFilterFor(viewer);
+  if (!scopeFilter) return emptyPage(page, limit);
+
+  const conditions = [scopeFilter];
+  if (status) conditions.push({ status });
+  if (level) conditions.push({ level });
+  if (sessionId) conditions.push({ sessionId });
+  if (companyId) conditions.push({ companyId });
+  const filter = { $and: conditions };
+
+  const [drives, total] = await Promise.all([
+    Drive.find(filter)
+      .sort({ 'dates.registrationClosesAt': -1, _id: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+    Drive.countDocuments(filter),
+  ]);
+  const companiesById = await loadCompaniesById(drives);
+  const items = drives.map((drive) =>
+    toReadDto(drive, {
+      company: companiesById.get(String(drive.companyId)),
+      targets: visibleTargets(viewer, drive),
+      user,
+      now,
+    })
+  );
+  return { items, meta: { page, limit, total } };
+}
+
+module.exports = { createDrive, updateDrive, getDrive, listDrives };

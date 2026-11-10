@@ -3,6 +3,16 @@ const { ok } = require('../utils/response');
 const driveService = require('../services/driveService');
 const lifecycle = require('../services/driveLifecycleService');
 
+const listDrives = asyncHandler(async (req, res) => {
+  const { items, meta } = await driveService.listDrives(req.validated.query, req.user);
+  return ok(res, items, 200, meta);
+});
+
+const getDrive = asyncHandler(async (req, res) => {
+  const drive = await driveService.getDrive(req.validated.params.id, req.user);
+  return ok(res, { drive });
+});
+
 const createDrive = asyncHandler(async (req, res) => {
   const drive = await driveService.createDrive(req.validated.body, req.user);
   return ok(res, { drive }, 201);
@@ -44,6 +54,8 @@ const completeDrive = asyncHandler(async (req, res) => {
 });
 
 module.exports = {
+  listDrives,
+  getDrive,
   createDrive,
   updateDrive,
   publishDrive,
