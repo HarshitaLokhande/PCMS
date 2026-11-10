@@ -14,16 +14,22 @@ if (require.main === module) {
 
 const bcrypt = require('bcryptjs');
 const Category = require('../src/models/Category');
+const Company = require('../src/models/Company');
 const Department = require('../src/models/Department');
+const Drive = require('../src/models/Drive');
 const Programme = require('../src/models/Programme');
 const Session = require('../src/models/Session');
 const StudentProfile = require('../src/models/StudentProfile');
 const User = require('../src/models/User');
-const { seedDefaultPolicy } = require('../src/services/policyService');
+const { getPolicy, seedDefaultPolicy } = require('../src/services/policyService');
 const { parseDateToUtc } = require('../src/utils/dates');
+const { escapeRegex } = require('../src/utils/escapeRegex');
 
 const BCRYPT_ROUNDS = 10;
 const MIN_PASSWORD_LENGTH = 8;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+const DRIVE_DATE_AFTER_CLOSE_DAYS = 3;
 
 const CATEGORIES = ['Technical', 'Management'];
 
@@ -143,6 +149,102 @@ const DEMO_PROFILES = [
   },
 ];
 
+const DEMO_COMPANIES = [
+  {
+    name: 'TechNova Solutions',
+    details: 'Product engineering company building web and cloud platforms.',
+    contacts: [{ name: 'Priya Sharma', email: 'hr@technova.example', phone: '+91 20 4000 1001' }],
+  },
+  {
+    name: 'DataBridge Analytics',
+    details: 'Data engineering and business intelligence consultancy.',
+    contacts: [{ name: 'Rahul Mehta', email: 'careers@databridge.example', phone: '+91 22 4000 1002' }],
+  },
+  {
+    name: 'FinEdge Capital',
+    details: 'Investment and financial services firm.',
+    contacts: [{ name: 'Anita Desai', email: 'campus@finedge.example', phone: '+91 22 4000 1003' }],
+  },
+  {
+    name: 'BrightWave Consulting',
+    details: 'Management and strategy consulting firm.',
+    contacts: [{ name: 'Vikram Rao', email: 'talent@brightwave.example', phone: '+91 80 4000 1004' }],
+  },
+  {
+    name: 'Orbit Aerospace',
+    details: 'Satellite systems and aerospace engineering company.',
+    contacts: [{ name: 'Meera Iyer', email: 'hiring@orbitaero.example', phone: '+91 80 4000 1005' }],
+  },
+];
+
+// D90: a normal department drive, a dream university drive and a cross-category
+// university drive (demo scenario 10). Department and category come from each programme.
+const DEMO_DRIVES = [
+  {
+    company: 'TechNova Solutions',
+    roleTitle: 'Software Engineer',
+    level: 'department',
+    ownerDepartment: 'Information Technology',
+    createdBy: 'po.tech@pcms.demo',
+    isDream: false,
+    packageLpa: 6,
+    location: 'Pune',
+    requiredSkills: ['JavaScript', 'Node.js'],
+    instructions: { dressCode: 'Business formals', venue: 'IT Department Seminar Hall' },
+    targets: [
+      { programme: 'M.Tech IT (2-year)', yearOfPassing: 2027, minCgpa: 7, minTenth: 60, minTwelfth: 60, maxActiveBacklogs: 0 },
+      {
+        programme: 'B.Tech + M.Tech IT (5-year integrated)',
+        yearOfPassing: 2027,
+        minCgpa: 7.5,
+        minTenth: 65,
+        minTwelfth: 65,
+        maxActiveBacklogs: 0,
+      },
+    ],
+  },
+  {
+    company: 'Orbit Aerospace',
+    roleTitle: 'Systems Engineer',
+    level: 'university',
+    createdBy: 'admin@pcms.demo',
+    isDream: true,
+    packageLpa: 24,
+    location: 'Bengaluru',
+    instructions: { dressCode: 'Business formals', venue: 'Central Placement Auditorium' },
+    targets: PROGRAMMES.map(({ name }) => ({ programme: name, yearOfPassing: 2027, minCgpa: 6.5 })),
+  },
+  {
+    company: 'FinEdge Capital',
+    roleTitle: 'Associate Analyst',
+    level: 'university',
+    createdBy: 'admin@pcms.demo',
+    isDream: false,
+    packageLpa: 8,
+    location: 'Mumbai',
+    instructions: { dressCode: 'Business formals', venue: 'Management Block Conference Room' },
+    targets: [
+      { programme: 'M.Tech IT (2-year)', yearOfPassing: 2027, minCgpa: 7.0, minTenth: 60, minTwelfth: 60 },
+      {
+        programme: 'B.Tech + M.Tech IT (5-year integrated)',
+        yearOfPassing: 2027,
+        minCgpa: 7.0,
+        minTenth: 65,
+        minTwelfth: 65,
+      },
+      { programme: 'MBA (2-year)', yearOfPassing: 2027, minCgpa: 6.5, minTenth: 55, minTwelfth: 55, maxActiveBacklogs: 1 },
+      {
+        programme: 'Integrated MBA (5-year)',
+        yearOfPassing: 2027,
+        minCgpa: 6.5,
+        minTenth: 55,
+        minTwelfth: 55,
+        maxActiveBacklogs: 1,
+      },
+    ],
+  },
+];
+
 function readDemoPassword() {
   const password = process.env.SEED_DEMO_PASSWORD;
   if (password === undefined || password.trim() === '') {
@@ -171,6 +273,21 @@ async function findOrCreate(Model, filter, build, counts) {
 
 const newCounts = () => ({ created: 0, existing: 0 });
 
+const exactNameIgnoringCase = (name) => new RegExp(`^${escapeRegex(name)}$`, 'i');
+
+// Opens one day after the run (rounded up to a whole UTC hour) and closes after the
+// registrationWindowDays setting (AGENTS rule 3).
+async function demoDriveDates(now) {
+  const { registrationWindowDays } = await getPolicy();
+  if (typeof registrationWindowDays !== 'number' || !Number.isFinite(registrationWindowDays)) {
+    throw new Error('The registrationWindowDays policy setting is missing');
+  }
+  const registrationOpensAt = new Date(Math.ceil((now.getTime() + DAY_MS) / HOUR_MS) * HOUR_MS);
+  const registrationClosesAt = new Date(registrationOpensAt.getTime() + registrationWindowDays * DAY_MS);
+  const driveDate = new Date(registrationClosesAt.getTime() + DRIVE_DATE_AFTER_CLOSE_DAYS * DAY_MS);
+  return { registrationOpensAt, registrationClosesAt, driveDate };
+}
+
 async function seedAll() {
   const password = readDemoPassword();
 
@@ -182,6 +299,8 @@ async function seedAll() {
     sessions: newCounts(),
     users: newCounts(),
     profiles: newCounts(),
+    companies: newCounts(),
+    drives: newCounts(),
   };
 
   const policy = await seedDefaultPolicy();
@@ -265,6 +384,40 @@ async function seedAll() {
       if (!user.categoryId) user.categoryId = profile.categoryId;
       await user.save();
     }
+  }
+
+  const companies = {};
+  for (const { name, details, contacts } of DEMO_COMPANIES) {
+    companies[name] = await findOrCreate(
+      Company,
+      { name: exactNameIgnoringCase(name) },
+      () => ({ name, details, contacts }),
+      summary.companies
+    );
+  }
+
+  const dates = await demoDriveDates(now);
+  for (const { company, ownerDepartment, createdBy, targets, ...values } of DEMO_DRIVES) {
+    const companyId = companies[company]._id;
+    await findOrCreate(
+      Drive,
+      { companyId, sessionId: session._id, roleTitle: values.roleTitle },
+      () => ({
+        ...values,
+        companyId,
+        sessionId: session._id,
+        ownerDepartmentId: ownerDepartment ? departmentIds[ownerDepartment] : undefined,
+        createdBy: users[createdBy]._id,
+        status: 'Draft',
+        criteriaLocked: false,
+        dates,
+        targets: targets.map(({ programme, ...criteria }) => {
+          const { _id: programmeId, departmentId, categoryId } = programmes[programme];
+          return { ...criteria, programmeId, departmentId, categoryId };
+        }),
+      }),
+      summary.drives
+    );
   }
 
   return summary;

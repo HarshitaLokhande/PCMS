@@ -2,7 +2,9 @@ const request = require('supertest');
 const app = require('../src/app');
 const Category = require('../src/models/Category');
 const AuditLog = require('../src/models/AuditLog');
+const Company = require('../src/models/Company');
 const Department = require('../src/models/Department');
+const Drive = require('../src/models/Drive');
 const PolicyRule = require('../src/models/PolicyRule');
 const Programme = require('../src/models/Programme');
 const Session = require('../src/models/Session');
@@ -51,7 +53,9 @@ beforeAll(async () => {
   await Promise.all([
     PolicyRule.init(),
     Category.init(),
+    Company.init(),
     Department.init(),
+    Drive.init(),
     Programme.init(),
     Session.init(),
     StudentProfile.init(),
@@ -91,6 +95,8 @@ describe('first run', () => {
       sessions: { created: 1, existing: 0 },
       users: { created: 12, existing: 0 },
       profiles: { created: 4, existing: 0 },
+      companies: { created: 5, existing: 0 },
+      drives: { created: 3, existing: 0 },
     });
     expect(await collectionCounts()).toEqual({
       policyRules: 16,
@@ -296,6 +302,252 @@ describe('student profiles', () => {
   });
 });
 
+describe('demo companies and drives', () => {
+  const HOUR_MS = 60 * 60 * 1000;
+  const DAY_MS = 24 * HOUR_MS;
+
+  const EXPECTED_COMPANIES = [
+    'BrightWave Consulting',
+    'DataBridge Analytics',
+    'FinEdge Capital',
+    'Orbit Aerospace',
+    'TechNova Solutions',
+  ];
+
+  const loadDrive = async (companyName, roleTitle) => {
+    const company = await Company.findOne({ name: companyName }).lean();
+    return Drive.findOne({ companyId: company._id, roleTitle })
+      .populate({ path: 'targets.programmeId', select: 'name departmentId categoryId' })
+      .populate({ path: 'targets.categoryId', select: 'name' })
+      .lean();
+  };
+
+  const userId = async (email) => (await User.findOne({ email }).lean())._id.toString();
+
+  it('the first run creates 5 companies and 3 drives and leaves the earlier counts unchanged', async () => {
+    const summary = await seedAll();
+
+    expect(summary.companies).toEqual({ created: 5, existing: 0 });
+    expect(summary.drives).toEqual({ created: 3, existing: 0 });
+    expect(summary).toMatchObject({
+      policyRules: { created: 16, existing: 0 },
+      categories: { created: 2, existing: 0 },
+      departments: { created: 2, existing: 0 },
+      programmes: { created: 4, existing: 0 },
+      sessions: { created: 1, existing: 0 },
+      users: { created: 12, existing: 0 },
+      profiles: { created: 4, existing: 0 },
+    });
+    expect(await collectionCounts()).toEqual({
+      policyRules: 16,
+      categories: 2,
+      departments: 2,
+      programmes: 4,
+      sessions: 1,
+      users: 12,
+    });
+    expect(await StudentProfile.countDocuments()).toBe(4);
+    expect(await Company.countDocuments()).toBe(5);
+    expect(await Drive.countDocuments()).toBe(3);
+  });
+
+  it('creates each company with short details and one contact', async () => {
+    await seedAll();
+
+    const companies = await Company.find().sort({ name: 1 }).lean();
+    expect(companies.map((c) => c.name)).toEqual(EXPECTED_COMPANIES);
+    for (const company of companies) {
+      expect(company.details).toEqual(expect.any(String));
+      expect(company.details.length).toBeGreaterThan(0);
+      expect(company.contacts).toHaveLength(1);
+      expect(company.contacts[0].name).toEqual(expect.any(String));
+      expect(company.contacts[0].email).toEqual(expect.any(String));
+    }
+  });
+
+  it('a second run creates no companies or drives', async () => {
+    await seedAll();
+    _resetPolicyCacheForTests();
+
+    const summary = await seedAll();
+
+    expect(summary.companies).toEqual({ created: 0, existing: 5 });
+    expect(summary.drives).toEqual({ created: 0, existing: 3 });
+    expect(await Company.countDocuments()).toBe(5);
+    expect(await Drive.countDocuments()).toBe(3);
+  });
+
+  it('finds an existing company by name ignoring case instead of adding a duplicate', async () => {
+    await new Company({ name: 'technova SOLUTIONS', details: 'Added by hand' }).save();
+
+    const summary = await seedAll();
+
+    expect(summary.companies).toEqual({ created: 4, existing: 1 });
+    expect(await Company.countDocuments()).toBe(5);
+    const kept = await Company.findOne({ name: 'technova SOLUTIONS' }).lean();
+    expect(kept.details).toBe('Added by hand');
+    const drive = await Drive.findOne({ roleTitle: 'Software Engineer' }).lean();
+    expect(drive.companyId.toString()).toBe(kept._id.toString());
+  });
+
+  it('creates all three drives as Draft, unlocked, in the 2026-27 session with a dress code and venue', async () => {
+    await seedAll();
+
+    const session = await Session.findOne({ name: '2026-27' }).lean();
+    const drives = await Drive.find().lean();
+    expect(drives).toHaveLength(3);
+    for (const drive of drives) {
+      expect(drive.status).toBe('Draft');
+      expect(drive.criteriaLocked).toBe(false);
+      expect(drive.publishedAt).toBeUndefined();
+      expect(drive.sessionId.toString()).toBe(session._id.toString());
+      expect(drive.instructions.dressCode).toEqual(expect.any(String));
+      expect(drive.instructions.venue).toEqual(expect.any(String));
+    }
+  });
+
+  it('owns the TechNova department drive by Information Technology and creates it as po.tech', async () => {
+    await seedAll();
+
+    const drive = await loadDrive('TechNova Solutions', 'Software Engineer');
+    const itDepartment = await Department.findOne({ name: 'Information Technology' }).lean();
+    expect(drive).toMatchObject({
+      level: 'department',
+      isDream: false,
+      packageLpa: 6,
+      location: 'Pune',
+      requiredSkills: ['JavaScript', 'Node.js'],
+    });
+    expect(drive.ownerDepartmentId.toString()).toBe(itDepartment._id.toString());
+    expect(drive.createdBy.toString()).toBe(await userId('po.tech@pcms.demo'));
+    const byProgramme = Object.fromEntries(drive.targets.map((t) => [t.programmeId.name, t]));
+    expect(Object.keys(byProgramme).sort()).toEqual(['B.Tech + M.Tech IT (5-year integrated)', 'M.Tech IT (2-year)']);
+    expect(byProgramme['M.Tech IT (2-year)']).toMatchObject({
+      yearOfPassing: 2027,
+      minCgpa: 7,
+      minTenth: 60,
+      minTwelfth: 60,
+      maxActiveBacklogs: 0,
+    });
+    expect(byProgramme['B.Tech + M.Tech IT (5-year integrated)']).toMatchObject({
+      yearOfPassing: 2027,
+      minCgpa: 7.5,
+      minTenth: 65,
+      minTwelfth: 65,
+      maxActiveBacklogs: 0,
+    });
+  });
+
+  it('marks the Orbit Aerospace university drive as dream, created by the admin, for all four programmes', async () => {
+    await seedAll();
+
+    const drive = await loadDrive('Orbit Aerospace', 'Systems Engineer');
+    expect(drive).toMatchObject({ level: 'university', isDream: true, packageLpa: 24, location: 'Bengaluru' });
+    expect(drive.ownerDepartmentId).toBeUndefined();
+    expect(drive.createdBy.toString()).toBe(await userId('admin@pcms.demo'));
+    expect(drive.targets.map((t) => t.programmeId.name).sort()).toEqual(EXPECTED_PROGRAMMES.map((p) => p.name).sort());
+    for (const target of drive.targets) {
+      expect(target.yearOfPassing).toBe(2027);
+      expect(target.minCgpa).toBe(6.5);
+    }
+  });
+
+  it('gives the FinEdge cross-category drive different criteria for Technical and Management targets', async () => {
+    await seedAll();
+
+    const drive = await loadDrive('FinEdge Capital', 'Associate Analyst');
+    expect(drive).toMatchObject({ level: 'university', isDream: false, packageLpa: 8, location: 'Mumbai' });
+    expect(drive.createdBy.toString()).toBe(await userId('admin@pcms.demo'));
+    expect(drive.targets).toHaveLength(4);
+
+    const technical = drive.targets.filter((t) => t.categoryId.name === 'Technical');
+    const management = drive.targets.filter((t) => t.categoryId.name === 'Management');
+    expect(technical).toHaveLength(2);
+    expect(management).toHaveLength(2);
+    for (const target of technical) {
+      expect(target.minCgpa).toBe(7);
+      expect(target.maxActiveBacklogs).toBeUndefined();
+    }
+    for (const target of management) {
+      expect(target).toMatchObject({ minCgpa: 6.5, minTenth: 55, minTwelfth: 55, maxActiveBacklogs: 1 });
+    }
+    const minCgpaOf = (targets) => new Set(targets.map((t) => t.minCgpa));
+    expect([...minCgpaOf(technical)].some((v) => minCgpaOf(management).has(v))).toBe(false);
+
+    const byProgramme = Object.fromEntries(drive.targets.map((t) => [t.programmeId.name, t]));
+    expect(byProgramme['M.Tech IT (2-year)']).toMatchObject({ minTenth: 60, minTwelfth: 60 });
+    expect(byProgramme['B.Tech + M.Tech IT (5-year integrated)']).toMatchObject({ minTenth: 65, minTwelfth: 65 });
+  });
+
+  it("takes every target's department and category from its programme", async () => {
+    await seedAll();
+
+    const drives = await Drive.find().populate('targets.programmeId').lean();
+    for (const drive of drives) {
+      for (const target of drive.targets) {
+        expect(target.departmentId.toString()).toBe(target.programmeId.departmentId.toString());
+        expect(target.categoryId.toString()).toBe(target.programmeId.categoryId.toString());
+      }
+    }
+  });
+
+  it('sets future dates: opens a day later on a whole hour, closes after the policy window, drive date 3 days later', async () => {
+    const start = Date.now();
+    await seedAll();
+    const end = Date.now();
+
+    const windowDays = (await PolicyRule.findOne({ key: 'registrationWindowDays' }).lean()).value;
+    for (const { dates } of await Drive.find().lean()) {
+      const opens = dates.registrationOpensAt.getTime();
+      const closes = dates.registrationClosesAt.getTime();
+      expect(opens).toBeGreaterThan(end);
+      expect(opens % HOUR_MS).toBe(0);
+      expect(opens).toBeGreaterThanOrEqual(start + DAY_MS);
+      expect(opens).toBeLessThan(end + DAY_MS + HOUR_MS);
+      expect(closes).toBe(opens + windowDays * DAY_MS);
+      expect(dates.driveDate.getTime()).toBe(closes + 3 * DAY_MS);
+      expect(dates.driveDate.getTime()).toBeGreaterThan(closes);
+    }
+  });
+
+  it('reads the registration window from the policy setting, not a constant', async () => {
+    await new PolicyRule({ key: 'registrationWindowDays', value: 5, scope: 'global', active: true }).save();
+
+    await seedAll();
+
+    for (const { dates } of await Drive.find().lean()) {
+      expect(dates.registrationClosesAt.getTime() - dates.registrationOpensAt.getTime()).toBe(5 * DAY_MS);
+    }
+  });
+
+  it('does not overwrite an edited drive', async () => {
+    await seedAll();
+    const drive = await Drive.findOne({ roleTitle: 'Associate Analyst' });
+    const editedOpens = new Date('2027-01-10T04:30:00.000Z');
+    drive.location = 'Delhi';
+    drive.packageLpa = 9.5;
+    drive.dates.registrationOpensAt = editedOpens;
+    drive.targets[0].minCgpa = 8.2;
+    await drive.save();
+    _resetPolicyCacheForTests();
+
+    await seedAll();
+
+    const after = await Drive.findById(drive._id).lean();
+    expect(after.location).toBe('Delhi');
+    expect(after.packageLpa).toBe(9.5);
+    expect(after.dates.registrationOpensAt.toISOString()).toBe(editedOpens.toISOString());
+    expect(after.targets[0].minCgpa).toBe(8.2);
+    expect(await Drive.countDocuments()).toBe(3);
+  });
+
+  it('writes no audit entries for companies or drives', async () => {
+    await seedAll();
+
+    expect(await AuditLog.countDocuments({ entityType: { $in: ['Company', 'Drive'] } })).toBe(0);
+  });
+});
+
 describe('login', () => {
   it('every demo user logs in through POST /api/auth/login and gets the right role', async () => {
     await seedAll();
@@ -327,6 +579,8 @@ describe('idempotency', () => {
       sessions: { created: 0, existing: 1 },
       users: { created: 0, existing: 12 },
       profiles: { created: 0, existing: 4 },
+      companies: { created: 0, existing: 5 },
+      drives: { created: 0, existing: 3 },
     });
     expect(await collectionCounts()).toEqual(before);
     expect(await StudentProfile.countDocuments()).toBe(4);
