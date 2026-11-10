@@ -1,8 +1,10 @@
-// Suggested action codes from docs/data_model.md section 3.16, plus the codes added in D31 and D55.
+// Suggested action codes from docs/data_model.md section 3.16, plus the codes added in D31, D55 and D79.
 
 const AUDIT_ACTIONS = Object.freeze({
   USER_CREATED: 'USER_CREATED',
   USER_UPDATED: 'USER_UPDATED',
+  COMPANY_CREATED: 'COMPANY_CREATED',
+  COMPANY_UPDATED: 'COMPANY_UPDATED',
   PROFILE_CREATED: 'PROFILE_CREATED',
   PROFILE_UPDATED: 'PROFILE_UPDATED',
   PROFILE_VERIFIED: 'PROFILE_VERIFIED',

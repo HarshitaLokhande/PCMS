@@ -35,4 +35,15 @@ function parseDateToUtc(value) {
   return date;
 }
 
-module.exports = { parseDateToUtc };
+// Deadlines need a time of day, so a date-only value is rejected (D80).
+function parseDateTimeToUtc(value) {
+  if (typeof value === 'string') {
+    const match = ISO_PATTERN.exec(value.trim());
+    if (match && match[4] === undefined) {
+      throw new RangeError(`A date and time is required, got "${value}"`);
+    }
+  }
+  return parseDateToUtc(value);
+}
+
+module.exports = { parseDateToUtc, parseDateTimeToUtc };

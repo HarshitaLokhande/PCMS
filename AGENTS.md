@@ -92,3 +92,13 @@ Do not add other frameworks or libraries without asking.
 - Render a user-supplied link as a clickable anchor only after checking that it starts with http:// or https:// (add rel="noopener noreferrer" and target="_blank"); otherwise show it as plain text.
 - Never put passwords, tokens or personal data into localStorage, sessionStorage, URLs or console output. Temporary passwords live only in component state.
 - When unsure about a response shape, read the server code in server/src (do not change it).
+
+## Drive module conventions (added Day 4)
+- Drive status changes only through utils/transitions.js (DRIVE_TRANSITIONS). Every transition is one atomic update with the old status in the filter; a failed precondition is 409.
+- Deadlines (registration open and close, the new close time on reopen) are full date and time values; no offset means IST; stored and compared in UTC. Functions take the current time as a parameter (now = new Date()) so tests can control it.
+- Registration closing lives in ONE place (closeExpiredDrives and closeIfExpired in the drive service), used by the scheduled job and by request-time lazy checks. Never copy that logic.
+- Automatic actions write audit entries with the system user (services/systemUser.js) as the actor.
+- A target is addressed by its position (targetIndex). Every drive response that shows targets includes targetIndex, also when the targets are filtered by scope. The server derives a target's departmentId and categoryId from its programme.
+- Drive visibility, ownership and target filtering live in services/driveAccess.js. Do not write role checks for drives anywhere else.
+- Scheduled jobs start in index.js only, never in app.js or in tests.
+- Scope service and driveAccess functions that read the database are async: always await them.
