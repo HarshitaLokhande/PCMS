@@ -9,6 +9,7 @@ import ComponentsPage from './pages/ComponentsPage.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
 import DeclarationPage from './pages/DeclarationPage.jsx'
 import ForbiddenPage from './pages/ForbiddenPage.jsx'
+import ImportStudentsPage from './pages/ImportStudentsPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 import PlaceholderPage from './pages/PlaceholderPage.jsx'
@@ -21,6 +22,7 @@ const BUILT_PAGES = {
   '/profile': ProfilePage,
   '/declaration': DeclarationPage,
   '/students': StudentsPage,
+  '/students/import': ImportStudentsPage,
   [CHANGE_PASSWORD_PATH]: ChangePasswordPage,
 }
 

@@ -1,6 +1,7 @@
 import { ROLES } from '../utils/roles.js'
 
 // Single source of truth for app routes and the sidebar (D45). Sidebar order follows this list.
+// inSidebar: false keeps a guarded route out of the sidebar (D71).
 // Hiding a link is only a convenience: the server checks every request.
 const LATER = 'a later day (the API is ready)'
 
@@ -11,6 +12,13 @@ export const routes = [
   { path: '/profile', title: 'My profile', roles: ['student'], builtOn: 'Day 3' },
   { path: '/declaration', title: 'Declaration', roles: ['student'], builtOn: 'Day 3' },
   { path: '/students', title: 'Students', roles: ['admin', 'po', 'coordinator'], builtOn: 'Day 3' },
+  {
+    path: '/students/import',
+    title: 'Import students',
+    roles: ['admin', 'po', 'coordinator'],
+    builtOn: 'Day 3',
+    inSidebar: false,
+  },
   { path: '/companies', title: 'Companies', roles: ['admin', 'po'], builtOn: 'Day 4' },
   {
     path: '/drives',
@@ -34,7 +42,7 @@ export const routes = [
   { path: '/org', title: 'Organization', roles: ['admin', 'po'], builtOn: LATER },
   { path: '/policy', title: 'Policy', roles: ['admin', 'po'], builtOn: LATER },
   { path: '/accounts', title: 'Accounts', roles: ['admin', 'po'], builtOn: LATER },
-  { path: CHANGE_PASSWORD_PATH, title: 'Change password', roles: ROLES, builtOn: 'Day 2' },
+  { path: CHANGE_PASSWORD_PATH, title: 'Change password', roles: ROLES, builtOn: 'Day 2', inSidebar: false },
 ]
 
 export function findRoute(pathname) {
@@ -47,5 +55,5 @@ export function canAccess(route, role) {
 }
 
 export function sidebarRoutes(role) {
-  return routes.filter((route) => route.path !== CHANGE_PASSWORD_PATH && canAccess(route, role))
+  return routes.filter((route) => route.inSidebar !== false && canAccess(route, role))
 }
