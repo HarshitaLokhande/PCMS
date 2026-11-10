@@ -62,3 +62,14 @@ Decisions D49 to D64 in decisions.md.
 Known gaps: Excel import (CSV only), staff cannot edit a profile or unverify, resume text on Day 10,
 assignment CRUD routes (Day 4 and 7), live database not yet re-seeded with profiles.
 Next: Day 3B (student and staff screens), then Day 4 (companies and drives).
+
+## Day 3B (student and staff screens, live re-seed): DONE
+Shared Pagination, FileInput, RadioGroup; API client sends FormData and supports timeouts; student
+profile page with create and edit, verification warning, safe links; dashboard checklist; declaration page;
+staff student list with filters and a review dialog that verifies (no one-click verify); CSV import page
+with template download, error report, one-time temporary passwords and a tab-close warning.
+Live database re-seeded with the demo profiles. Decisions D65 to D78 in decisions.md.
+Known gaps: no Excel import, staff cannot edit a profile or unverify, resume text on Day 10;
+top bar name updates only on reload; no in-app navigation warning on the import page;
+lost import passwords need a database fix until Day 9 email.
+Next: Day 4 (companies and drives).
