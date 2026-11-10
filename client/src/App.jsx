@@ -14,11 +14,13 @@ import NotFoundPage from './pages/NotFoundPage.jsx'
 import PlaceholderPage from './pages/PlaceholderPage.jsx'
 import ProfilePage from './pages/ProfilePage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
+import StudentsPage from './pages/StudentsPage.jsx'
 
 const BUILT_PAGES = {
   '/dashboard': DashboardPage,
   '/profile': ProfilePage,
   '/declaration': DeclarationPage,
+  '/students': StudentsPage,
   [CHANGE_PASSWORD_PATH]: ChangePasswordPage,
 }
 

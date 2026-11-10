@@ -33,12 +33,13 @@ export default function Table({
     )
   }
 
+  // relative keeps absolutely positioned content (such as sr-only text) inside the scroll area.
   return (
     <div
       role="region"
       aria-label={label ?? 'Table'}
       tabIndex={0}
-      className={`${frame} overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600`}
+      className={`${frame} relative overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600`}
     >
       <table className="min-w-full divide-y divide-gray-200 text-left text-sm">
         <thead className="bg-gray-50">
