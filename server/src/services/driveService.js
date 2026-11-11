@@ -7,7 +7,14 @@ const Department = require('../models/Department');
 const Application = require('../models/Application');
 const { audit } = require('./auditService');
 const { getPolicy } = require('./policyService');
-const { isDriveOwner, loadDriveViewer, driveFilterFor, canViewDrive, visibleTargets } = require('./driveAccess');
+const {
+  isDriveOwner,
+  loadDriveViewer,
+  driveFilterFor,
+  canViewDrive,
+  visibleTargets,
+  hiddenTargetCount,
+} = require('./driveAccess');
 const { toDriveDto, registrationStatus } = require('./driveDto');
 const { closeExpiredDrives, closeIfExpired } = require('./driveLifecycleService');
 const { AUDIT_ACTIONS } = require('../utils/auditActions');
@@ -277,6 +284,14 @@ function assertPoMayChange(changes, actor) {
   if (changes.ownerDepartmentId !== undefined) throw forbidden('You can manage drives only for your own department');
 }
 
+// D107: replacing the list would drop the targets a PO cannot see.
+async function assertPoSeesAllTargets(changes, actor, drive) {
+  if (actor.role !== 'po' || changes.targets === undefined) return;
+  if (hiddenTargetCount(await loadDriveViewer(actor), drive) > 0) {
+    throw conflict('Some targets of this drive are outside your scope, so only an admin can change the target list.');
+  }
+}
+
 // Builds before and after of the changed fields; date fields are grouped under dates.
 function auditSnapshot(plain, fields) {
   const snapshot = {};
@@ -309,6 +324,7 @@ async function updateDrive(id, input, actor) {
   }
 
   assertPoMayChange(changes, actor);
+  await assertPoSeesAllTargets(changes, actor, current);
 
   if (current.criteriaLocked) {
     const locked = changedFields.filter((field) => LOCKED_FIELDS.includes(field));
@@ -393,14 +409,16 @@ async function updateDrive(id, input, actor) {
 const STUDENT_HIDDEN_FIELDS = ['createdBy', 'criteriaLocked', 'publishedAt'];
 const ASSIGNED_ROLES = ['coordinator', 'volunteer'];
 
-// toDriveDto shows every target when none are given, so a read always passes a list.
-function toReadDto(drive, { company, targets, user, now }) {
+// Only the caller's visible targets are shown; staff also get how many are hidden (D107).
+function toReadDto(drive, { company, viewer, user, now }) {
   const dto = {
-    ...toDriveDto(drive, { company, targets: Array.isArray(targets) ? targets : [] }),
+    ...toDriveDto(drive, { company, targets: visibleTargets(viewer, drive) }),
     ...registrationStatus(drive, now),
   };
   if (user.role === 'student') {
     for (const field of STUDENT_HIDDEN_FIELDS) delete dto[field];
+  } else {
+    dto.hiddenTargetCount = hiddenTargetCount(viewer, drive);
   }
   return dto;
 }
@@ -419,7 +437,7 @@ async function getDrive(id, user, now = new Date()) {
   if (canViewDrive(viewer, drive) !== true) throw hiddenDriveError(user, drive);
 
   const company = await Company.findById(drive.companyId).select('name').lean();
-  return toReadDto(drive, { company, targets: visibleTargets(viewer, drive), user, now });
+  return toReadDto(drive, { company, viewer, user, now });
 }
 
 const emptyPage = (page, limit) => ({ items: [], meta: { page, limit, total: 0 } });
@@ -461,7 +479,7 @@ async function listDrives(query, user, now = new Date()) {
   const items = drives.map((drive) =>
     toReadDto(drive, {
       company: companiesById.get(String(drive.companyId)),
-      targets: visibleTargets(viewer, drive),
+      viewer,
       user,
       now,
     })

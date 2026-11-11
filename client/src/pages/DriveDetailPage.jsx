@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ApiError, errorMessage } from '../api/client.js'
 import { getDrive } from '../api/drives.js'
 import { listProgrammes } from '../api/org.js'
@@ -80,6 +80,9 @@ function Instructions({ instructions = {} }) {
 export default function DriveDetailPage() {
   const { id } = useParams()
   const { user } = useAuth()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [notice] = useState(() => (typeof location.state?.notice === 'string' ? location.state.notice : ''))
   const isStaff = STAFF_ROLES.includes(user.role)
   const [reloadKey, setReloadKey] = useState(0)
   const [result, setResult] = useState({ key: null, drive: null, error: null })
@@ -87,6 +90,11 @@ export default function DriveDetailPage() {
   const [whatsAppOpen, setWhatsAppOpen] = useState(false)
 
   const requestKey = `${id}|${reloadKey}`
+
+  // The notice from the drive form shows once; a reload or going back does not bring it again.
+  useEffect(() => {
+    if (location.state?.notice) navigate(location.pathname, { replace: true, state: null })
+  }, [location.state, location.pathname, navigate])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -218,6 +226,7 @@ export default function DriveDetailPage() {
       </ul>
 
       <div className="flex flex-col gap-4">
+        {notice && <Alert tone="success">{notice}</Alert>}
         {!isStaff && <Alert tone="info">Applications for this drive will be available here soon.</Alert>}
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

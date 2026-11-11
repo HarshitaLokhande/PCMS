@@ -137,6 +137,12 @@ function visibleTargets(viewer, drive) {
   return (drive.targets || []).flatMap((target, index) => (covers(target) ? [toTargetDto(target, index)] : []));
 }
 
+// D107: stored targets the caller cannot see; 0 for the admin, who sees every target.
+function hiddenTargetCount(viewer, drive) {
+  if (!drive) return 0;
+  return (drive.targets || []).length - visibleTargets(viewer, drive).length;
+}
+
 module.exports = {
   isDriveOwner,
   mayReopenRegistration,
@@ -144,4 +150,5 @@ module.exports = {
   driveFilterFor,
   canViewDrive,
   visibleTargets,
+  hiddenTargetCount,
 };

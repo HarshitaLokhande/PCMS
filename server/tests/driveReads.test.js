@@ -371,6 +371,65 @@ describe('PO visibility (D87, DRV-10)', () => {
   });
 });
 
+describe('hiddenTargetCount (D107)', () => {
+  const listed = async (actor, drive) =>
+    (await getList(actor)).body.data.find((item) => item.id === String(drive._id));
+
+  it('counts the stored targets a PO cannot see, by id and in the list', async () => {
+    const drive = await createPublished({
+      targets: [storedTarget(progB1), storedTarget(progA1), storedTarget(progA2)],
+    });
+
+    expect((await getOne(poA, drive._id)).body.data.drive.hiddenTargetCount).toBe(1);
+    expect((await getOne(poATech, drive._id)).body.data.drive.hiddenTargetCount).toBe(2);
+    expect((await listed(poA, drive)).hiddenTargetCount).toBe(1);
+    expect((await listed(poATech, drive)).hiddenTargetCount).toBe(2);
+  });
+
+  it('counts a hidden target at the end of the list, where targetIndex shows no gap', async () => {
+    const drive = await createDeptDrive(deptA, { targets: [storedTarget(progA1), storedTarget(progA2)] });
+
+    const one = (await getOne(poATech, drive._id)).body.data.drive;
+    expect(targetIndexes(one)).toEqual([0]);
+    expect(one.hiddenTargetCount).toBe(1);
+    expect((await listed(poATech, drive)).hiddenTargetCount).toBe(1);
+
+    expect((await getOne(poA, drive._id)).body.data.drive.hiddenTargetCount).toBe(0);
+  });
+
+  it('is 0 for the admin', async () => {
+    const drive = await createPublished({ targets: [storedTarget(progB1), storedTarget(progA1)] });
+
+    expect((await getOne(admin, drive._id)).body.data.drive.hiddenTargetCount).toBe(0);
+    expect((await listed(admin, drive)).hiddenTargetCount).toBe(0);
+  });
+
+  it('a coordinator gets the targets outside their assignment scope', async () => {
+    const coordinator = await createUser({ role: 'coordinator' });
+    const drive = await createPublished({
+      targets: [storedTarget(progB1), storedTarget(progA1), storedTarget(progA2)],
+    });
+    await assign(coordinator, drive, { departmentId: deptA._id, categoryId: tech._id });
+
+    expect((await getOne(coordinator, drive._id)).body.data.drive.hiddenTargetCount).toBe(2);
+  });
+
+  it('is absent from student responses', async () => {
+    const drive = await createPublished({ targets: [storedTarget(progA1), storedTarget(progB1)] });
+
+    expect((await getOne(student, drive._id)).body.data.drive).not.toHaveProperty('hiddenTargetCount');
+    expect(await listed(student, drive)).not.toHaveProperty('hiddenTargetCount');
+  });
+
+  it('a missing viewer counts every target as hidden, and the admin counts none', async () => {
+    const drive = (await createPublished({ targets: [storedTarget(progA1), storedTarget(progB1)] })).toObject();
+
+    expect(driveAccess.hiddenTargetCount(null, drive)).toBe(2);
+    expect(driveAccess.hiddenTargetCount(await driveAccess.loadDriveViewer(asActor(admin)), drive)).toBe(0);
+    expect(driveAccess.hiddenTargetCount(await driveAccess.loadDriveViewer(asActor(poATech)), drive)).toBe(1);
+  });
+});
+
 describe.each(['coordinator', 'volunteer'])('%s visibility (D87, D27)', (role) => {
   let staff;
 

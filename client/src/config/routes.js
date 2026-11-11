@@ -27,6 +27,7 @@ export const routes = [
     roles: ['admin', 'po', 'coordinator', 'student'],
     builtOn: 'Day 4 (staff) and Day 5 (students)',
   },
+  { path: '/drives/new', title: 'New drive', roles: ['admin', 'po'], builtOn: 'Day 4', inSidebar: false },
   {
     path: '/drives/:id',
     title: 'Drive',
@@ -34,6 +35,7 @@ export const routes = [
     builtOn: 'Day 4',
     inSidebar: false,
   },
+  { path: '/drives/:id/edit', title: 'Edit drive', roles: ['admin', 'po'], builtOn: 'Day 4', inSidebar: false },
   { path: '/applications', title: 'My applications', roles: ['student'], builtOn: 'Day 5' },
   { path: '/offers', title: 'Offers', roles: ['student'], builtOn: 'Day 6' },
   { path: '/results', title: 'Results and offers', roles: ['admin', 'po', 'coordinator'], builtOn: 'Day 6' },

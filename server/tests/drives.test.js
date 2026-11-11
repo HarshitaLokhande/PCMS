@@ -656,6 +656,83 @@ describe('PATCH /api/drives/:id', () => {
     });
   });
 
+  describe('targets outside a PO scope (D107, DRV-10)', () => {
+    const SCOPE_MESSAGE =
+      'Some targets of this drive are outside your scope, so only an admin can change the target list.';
+    const createMixedDraft = () =>
+      createDraft(admin, departmentDrive({ targets: [target(progA1), target(progA2)] }));
+
+    it('a PO with a category gets 409 when the stored targets include another category, and nothing changes', async () => {
+      const drive = await createMixedDraft();
+
+      const res = await patch(poATech, drive.id, { targets: [target(progA1, { minCgpa: 8 })] });
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe('CONFLICT');
+      expect(res.body.message).toBe(SCOPE_MESSAGE);
+
+      const stored = await Drive.findById(drive.id).lean();
+      expect(stored.targets.map((t) => [String(t.programmeId), t.minCgpa])).toEqual([
+        [String(progA1._id), 7],
+        [String(progA2._id), 7],
+      ]);
+      expect(await driveAudits(AUDIT_ACTIONS.DRIVE_UPDATED, drive.id)).toHaveLength(0);
+    });
+
+    it('the scope check comes before the locked-criteria check', async () => {
+      const drive = await createLockedDrive({
+        level: 'department',
+        ownerDepartmentId: deptA._id,
+        targets: [storedTarget(progA1), storedTarget(progA2)],
+      });
+
+      const res = await patch(poATech, drive._id, { targets: [target(progA1)] });
+      expect(res.status).toBe(409);
+      expect(res.body.message).toBe(SCOPE_MESSAGE);
+      expect((await Drive.findById(drive._id)).targets).toHaveLength(2);
+    });
+
+    it('the same PO can still change roleTitle', async () => {
+      const drive = await createMixedDraft();
+
+      const res = await patch(poATech, drive.id, { roleTitle: 'Analyst' });
+      expect(res.status).toBe(200);
+      const stored = await Drive.findById(drive.id).lean();
+      expect(stored.roleTitle).toBe('Analyst');
+      expect(stored.targets).toHaveLength(2);
+    });
+
+    it('the admin can change the targets', async () => {
+      const drive = await createMixedDraft();
+
+      const res = await patch(admin, drive.id, { targets: [target(progA1, { minCgpa: 8 })] });
+      expect(res.status).toBe(200);
+      expect(res.body.data.drive).not.toHaveProperty('hiddenTargetCount');
+      const stored = await Drive.findById(drive.id).lean();
+      expect(stored.targets.map((t) => [String(t.programmeId), t.minCgpa])).toEqual([[String(progA1._id), 8]]);
+    });
+
+    it('a PO without a category can change the targets', async () => {
+      const drive = await createMixedDraft();
+
+      const res = await patch(poA, drive.id, { targets: [target(progA2), target(progA1, { minCgpa: 8 })] });
+      expect(res.status).toBe(200);
+      const stored = await Drive.findById(drive.id).lean();
+      expect(stored.targets.map((t) => String(t.programmeId))).toEqual([String(progA2._id), String(progA1._id)]);
+    });
+
+    it('a PO with a category can change the targets when every stored target is theirs', async () => {
+      const drive = await createDraft(
+        admin,
+        departmentDrive({ targets: [target(progA1), target(progA1, { yearOfPassing: 2028 })] })
+      );
+
+      const res = await patch(poATech, drive.id, { targets: [target(progA1, { minCgpa: 8 })] });
+      expect(res.status).toBe(200);
+      const stored = await Drive.findById(drive.id).lean();
+      expect(stored.targets.map((t) => [t.yearOfPassing, t.minCgpa])).toEqual([[2027, 8]]);
+    });
+  });
+
   it('gives 409 when the drive is published while the edit is in progress', async () => {
     const drive = await createDraft();
     const spy = jest.spyOn(Application, 'exists').mockImplementationOnce(async () => {
