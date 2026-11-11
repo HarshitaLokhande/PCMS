@@ -17,6 +17,11 @@ const REGISTRATION_STATES = {
   Completed: { label: 'Completed', tone: 'green' },
 }
 
+export function driveStatusLabel(status) {
+  if (status === 'InProgress') return 'In progress'
+  return status ? String(status) : '-'
+}
+
 export function driveStatusTone(status) {
   return DRIVE_STATUS_TONES[status] ?? 'grey'
 }

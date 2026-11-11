@@ -4,6 +4,30 @@ import { formatDateTime } from './dates.js'
 
 const hasValue = (value) => value !== null && value !== undefined && String(value).trim() !== ''
 
+const LEVEL_LABELS = { university: 'University', department: 'Department' }
+
+export function driveLevelLabel(level) {
+  return LEVEL_LABELS[level] ?? (level ? String(level) : '-')
+}
+
+export function formatPackage(packageLpa) {
+  return hasValue(packageLpa) ? `${packageLpa} LPA` : '-'
+}
+
+// Short criteria parts for the student's drive cards (D102).
+export function criteriaParts(target) {
+  const parts = []
+  if (hasValue(target?.minCgpa)) parts.push(`CGPA at least ${target.minCgpa}`)
+  if (hasValue(target?.minTenth)) parts.push(`10th at least ${target.minTenth}%`)
+  if (hasValue(target?.minTwelfth)) parts.push(`12th at least ${target.minTwelfth}%`)
+  parts.push(
+    hasValue(target?.maxActiveBacklogs)
+      ? `Up to ${target.maxActiveBacklogs} active backlogs`
+      : 'Default backlog limit applies'
+  )
+  return parts
+}
+
 function targetLine(target, programmeLabel) {
   const programme = programmeLabel?.(target.programmeId) || 'Programme'
   const head = hasValue(target.yearOfPassing) ? `${programme}, ${target.yearOfPassing}` : programme

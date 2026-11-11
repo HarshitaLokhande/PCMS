@@ -9,6 +9,8 @@ import CompaniesPage from './pages/CompaniesPage.jsx'
 import ComponentsPage from './pages/ComponentsPage.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
 import DeclarationPage from './pages/DeclarationPage.jsx'
+import DriveDetailPage from './pages/DriveDetailPage.jsx'
+import DrivesPage from './pages/DrivesPage.jsx'
 import ForbiddenPage from './pages/ForbiddenPage.jsx'
 import ImportStudentsPage from './pages/ImportStudentsPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
@@ -25,6 +27,8 @@ const BUILT_PAGES = {
   '/students': StudentsPage,
   '/students/import': ImportStudentsPage,
   '/companies': CompaniesPage,
+  '/drives': DrivesPage,
+  '/drives/:id': DriveDetailPage,
   [CHANGE_PASSWORD_PATH]: ChangePasswordPage,
 }
 

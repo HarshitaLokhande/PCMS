@@ -1,0 +1,276 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useParams } from 'react-router-dom'
+import { ApiError, errorMessage } from '../api/client.js'
+import { getDrive } from '../api/drives.js'
+import { listProgrammes } from '../api/org.js'
+import WhatsAppDialog from '../components/drives/WhatsAppDialog.jsx'
+import { Alert, Badge, Button, ButtonLink, Card, LoadingState, PageHeader, Table } from '../components/ui'
+import { useAuth } from '../hooks/useAuth.js'
+import { formatDateTime } from '../utils/dates.js'
+import { buildWhatsAppMessage, driveLevelLabel, formatPackage } from '../utils/driveText.js'
+import {
+  driveStatusLabel,
+  driveStatusTone,
+  registrationStateLabel,
+  registrationStateTone,
+} from '../utils/statusTones.js'
+
+const TITLE = 'Drive'
+const STAFF_ROLES = ['admin', 'po', 'coordinator']
+
+const hasValue = (value) => value !== null && value !== undefined && String(value).trim() !== ''
+const orDash = (value) => (hasValue(value) ? value : '-')
+const percent = (value) => (hasValue(value) ? `${value}%` : '-')
+
+// D87: a hidden drive is 404 for a student and 403 for staff; a malformed id is refused with 400.
+function blockedMessage(error) {
+  if (!(error instanceof ApiError)) return null
+  if (error.status === 403) return 'You do not have access to this drive.'
+  if (error.status === 404 || error.status === 400) return 'Drive not found.'
+  return null
+}
+
+function BackLink() {
+  return (
+    <ButtonLink to="/drives" variant="ghost" className="w-full md:w-auto">
+      Back to drives
+    </ButtonLink>
+  )
+}
+
+function Fact({ label, children }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-sm text-gray-600">{label}</dt>
+      <dd className="mt-0.5 text-base break-words text-gray-900">{children}</dd>
+    </div>
+  )
+}
+
+function Skills({ skills = [] }) {
+  if (skills.length === 0) return '-'
+  return (
+    <ul className="mt-1 flex flex-wrap gap-2">
+      {skills.map((skill) => (
+        <li key={skill} className="max-w-full">
+          <Badge wrap>{skill}</Badge>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function Instructions({ instructions = {} }) {
+  const { dressCode, venue, notes } = instructions
+  if (!hasValue(dressCode) && !hasValue(venue) && !hasValue(notes)) {
+    return <p className="text-base text-gray-600">No instructions yet.</p>
+  }
+  return (
+    <dl className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <Fact label="Dress code">{orDash(dressCode)}</Fact>
+      <Fact label="Venue">{orDash(venue)}</Fact>
+      <div className="min-w-0 md:col-span-2">
+        <dt className="text-sm text-gray-600">Notes</dt>
+        <dd className="mt-0.5 text-base break-words whitespace-pre-line text-gray-900">{orDash(notes)}</dd>
+      </div>
+    </dl>
+  )
+}
+
+export default function DriveDetailPage() {
+  const { id } = useParams()
+  const { user } = useAuth()
+  const isStaff = STAFF_ROLES.includes(user.role)
+  const [reloadKey, setReloadKey] = useState(0)
+  const [result, setResult] = useState({ key: null, drive: null, error: null })
+  const [programmeLoad, setProgrammeLoad] = useState({ items: [], error: '' })
+  const [whatsAppOpen, setWhatsAppOpen] = useState(false)
+
+  const requestKey = `${id}|${reloadKey}`
+
+  useEffect(() => {
+    const controller = new AbortController()
+    getDrive(id, { signal: controller.signal })
+      .then((drive) => setResult({ key: requestKey, drive, error: null }))
+      .catch((error) => {
+        if (controller.signal.aborted || error?.name === 'AbortError') return
+        setResult({ key: requestKey, drive: null, error })
+      })
+    return () => controller.abort()
+  }, [id, requestKey])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    listProgrammes({}, { signal: controller.signal })
+      .then(({ items }) => setProgrammeLoad({ items, error: '' }))
+      .catch((error) => {
+        if (controller.signal.aborted || error?.name === 'AbortError') return
+        setProgrammeLoad({ items: [], error: `Programme names could not be loaded. ${errorMessage(error)}` })
+      })
+    return () => controller.abort()
+  }, [])
+
+  const programmeNames = useMemo(
+    () => new Map(programmeLoad.items.map((programme) => [String(programme._id), programme.name])),
+    [programmeLoad.items]
+  )
+  const programmeLabel = (programmeId) => programmeNames.get(String(programmeId))
+
+  const loading = result.key !== requestKey
+  const { drive, error } = result
+
+  if (loading) {
+    return (
+      <>
+        <PageHeader title={TITLE} />
+        <Card>
+          <LoadingState text="Loading the drive..." />
+        </Card>
+      </>
+    )
+  }
+
+  if (error || !drive) {
+    const blocked = blockedMessage(error)
+    return (
+      <>
+        <PageHeader title={TITLE} />
+        <Alert tone="error" title={blocked ?? 'Could not load the drive'} className="mb-4">
+          {!blocked && (
+            <>
+              <p>{errorMessage(error)}</p>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="mt-3 w-full md:w-auto"
+                onClick={() => setReloadKey((key) => key + 1)}
+              >
+                Retry
+              </Button>
+            </>
+          )}
+        </Alert>
+        <BackLink />
+      </>
+    )
+  }
+
+  const companyName = drive.company?.name || 'Company'
+  const dates = drive.dates ?? {}
+
+  const targetColumns = [
+    {
+      key: 'programme',
+      header: 'Programme',
+      render: (target) => (
+        <p className="w-40 break-words whitespace-normal lg:w-56">
+          {programmeLabel(target.programmeId) || 'Unknown programme'}
+        </p>
+      ),
+    },
+    { key: 'yearOfPassing', header: 'Year of passing', render: (target) => orDash(target.yearOfPassing) },
+    { key: 'minCgpa', header: 'Min CGPA', render: (target) => orDash(target.minCgpa) },
+    { key: 'minTenth', header: 'Min 10th', render: (target) => percent(target.minTenth) },
+    { key: 'minTwelfth', header: 'Min 12th', render: (target) => percent(target.minTwelfth) },
+    {
+      key: 'maxActiveBacklogs',
+      header: 'Max active backlogs',
+      render: (target) => (hasValue(target.maxActiveBacklogs) ? target.maxActiveBacklogs : 'Default'),
+    },
+  ]
+
+  const whatsAppText = whatsAppOpen
+    ? buildWhatsAppMessage(drive, { programmeLabel, link: `${window.location.origin}/drives/${id}` })
+    : ''
+
+  return (
+    <>
+      <PageHeader
+        title={companyName}
+        subtitle={drive.roleTitle || undefined}
+        actions={
+          isStaff && (
+            <Button variant="secondary" onClick={() => setWhatsAppOpen(true)} className="w-full md:w-auto">
+              Copy WhatsApp message
+            </Button>
+          )
+        }
+      />
+      <ul aria-label="Drive status" className="-mt-3 mb-6 flex flex-wrap gap-2">
+        <li>
+          <Badge tone={driveStatusTone(drive.status)}>{driveStatusLabel(drive.status)}</Badge>
+        </li>
+        <li>
+          <Badge tone={registrationStateTone(drive.registrationState)}>
+            Registration: {registrationStateLabel(drive.registrationState)}
+          </Badge>
+        </li>
+        {drive.isDream && (
+          <li>
+            <Badge tone="blue">Dream</Badge>
+          </li>
+        )}
+        {isStaff && drive.criteriaLocked && (
+          <li>
+            <Badge>Criteria locked</Badge>
+          </li>
+        )}
+      </ul>
+
+      <div className="flex flex-col gap-4">
+        {!isStaff && <Alert tone="info">Applications for this drive will be available here soon.</Alert>}
+
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <Card title="Details">
+            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Fact label="Level">{driveLevelLabel(drive.level)}</Fact>
+              <Fact label="Location">{orDash(drive.location)}</Fact>
+              <Fact label="Package">{formatPackage(drive.packageLpa)}</Fact>
+              <div className="min-w-0 sm:col-span-2">
+                <dt className="text-sm text-gray-600">Required skills</dt>
+                <dd className="mt-0.5 text-base text-gray-900">
+                  <Skills skills={drive.requiredSkills} />
+                </dd>
+              </div>
+            </dl>
+          </Card>
+
+          <Card title="Dates (IST)">
+            <dl className="grid grid-cols-1 gap-4">
+              <Fact label="Registration opens">{formatDateTime(dates.registrationOpensAt)}</Fact>
+              <Fact label="Registration closes">{formatDateTime(dates.registrationClosesAt)}</Fact>
+              <Fact label="Drive date">{formatDateTime(dates.driveDate)}</Fact>
+            </dl>
+          </Card>
+        </div>
+
+        <Card title="Instructions">
+          <Instructions instructions={drive.instructions} />
+        </Card>
+
+        <Card title={isStaff ? 'Targets' : 'Criteria for you'}>
+          {programmeLoad.error && (
+            <Alert tone="warning" className="mb-4">
+              {programmeLoad.error}
+            </Alert>
+          )}
+          <Table
+            label="Targets"
+            columns={targetColumns}
+            rows={drive.targets ?? []}
+            rowKey="targetIndex"
+            emptyMessage={
+              isStaff ? 'Nothing here yet. Only targets in your scope are shown.' : 'Nothing here yet.'
+            }
+          />
+        </Card>
+
+        <div>
+          <BackLink />
+        </div>
+      </div>
+
+      {whatsAppOpen && <WhatsAppDialog text={whatsAppText} onClose={() => setWhatsAppOpen(false)} />}
+    </>
+  )
+}

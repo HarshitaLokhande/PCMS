@@ -1,3 +1,4 @@
+import { matchPath } from 'react-router-dom'
 import { ROLES } from '../utils/roles.js'
 
 // Single source of truth for app routes and the sidebar (D45). Sidebar order follows this list.
@@ -26,6 +27,13 @@ export const routes = [
     roles: ['admin', 'po', 'coordinator', 'student'],
     builtOn: 'Day 4 (staff) and Day 5 (students)',
   },
+  {
+    path: '/drives/:id',
+    title: 'Drive',
+    roles: ['admin', 'po', 'coordinator', 'student'],
+    builtOn: 'Day 4',
+    inSidebar: false,
+  },
   { path: '/applications', title: 'My applications', roles: ['student'], builtOn: 'Day 5' },
   { path: '/offers', title: 'Offers', roles: ['student'], builtOn: 'Day 6' },
   { path: '/results', title: 'Results and offers', roles: ['admin', 'po', 'coordinator'], builtOn: 'Day 6' },
@@ -45,9 +53,14 @@ export const routes = [
   { path: CHANGE_PASSWORD_PATH, title: 'Change password', roles: ROLES, builtOn: 'Day 2', inSidebar: false },
 ]
 
+// An exact path wins over a pattern, so a fixed path such as /drives/new never resolves to /drives/:id.
 export function findRoute(pathname) {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
-  return routes.find((route) => route.path === path) ?? null
+  return (
+    routes.find((route) => route.path === path) ??
+    routes.find((route) => matchPath(route.path, path)) ??
+    null
+  )
 }
 
 export function canAccess(route, role) {
