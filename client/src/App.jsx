@@ -5,6 +5,7 @@ import AppLayout from './components/layout/AppLayout.jsx'
 import { CHANGE_PASSWORD_PATH, routes } from './config/routes.js'
 import { AuthProvider } from './context/AuthContext.jsx'
 import ChangePasswordPage from './pages/ChangePasswordPage.jsx'
+import CompaniesPage from './pages/CompaniesPage.jsx'
 import ComponentsPage from './pages/ComponentsPage.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
 import DeclarationPage from './pages/DeclarationPage.jsx'
@@ -23,6 +24,7 @@ const BUILT_PAGES = {
   '/declaration': DeclarationPage,
   '/students': StudentsPage,
   '/students/import': ImportStudentsPage,
+  '/companies': CompaniesPage,
   [CHANGE_PASSWORD_PATH]: ChangePasswordPage,
 }
 

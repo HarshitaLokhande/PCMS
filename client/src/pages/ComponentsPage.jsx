@@ -16,6 +16,8 @@ import {
   Select,
   Spinner,
   Table,
+  TagInput,
+  Textarea,
 } from '../components/ui'
 
 const sampleColumns = [
@@ -62,6 +64,7 @@ export default function ComponentsPage() {
   const [file, setFile] = useState(null)
   const [choice, setChoice] = useState('one')
   const [emptyChoice, setEmptyChoice] = useState('')
+  const [skills, setSkills] = useState(['React', 'Node.js', 'A deliberately long skill name that has to wrap on phones'])
 
   return (
     <div className="min-h-dvh bg-gray-100">
@@ -148,6 +151,8 @@ export default function ComponentsPage() {
             />
             <Input label="Disabled password" type="password" value="secret-value" disabled readOnly />
             <Input label="Disabled field" value="Read only value" disabled readOnly />
+            <Textarea label="Details" hint="Up to 2000 characters." placeholder="A few lines about the company" />
+            <Textarea label="Details (with error)" error="Use at most 2000 characters." defaultValue="Too long" />
             <div className="flex items-end">
               <Button type="submit" fullWidth>Submit</Button>
             </div>
@@ -247,6 +252,21 @@ export default function ComponentsPage() {
               error="Choose one option."
             />
             <RadioGroup legend="Disabled group" options={radioOptions.slice(0, 2)} value="two" disabled />
+          </div>
+        </Card>
+
+        <Card title="Tag input">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            <TagInput
+              label="Required skills"
+              values={skills}
+              onChange={setSkills}
+              max={5}
+              maxLength={60}
+              hint="Press Enter or type a comma to add. Duplicates are ignored."
+            />
+            <TagInput label="Tag input (with error)" values={[]} onChange={() => {}} max={3} error="Add at least one tag." />
+            <TagInput label="Disabled tag input" values={['Locked']} onChange={() => {}} max={3} disabled />
           </div>
         </Card>
 

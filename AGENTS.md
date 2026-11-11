@@ -102,3 +102,10 @@ Do not add other frameworks or libraries without asking.
 - Drive visibility, ownership and target filtering live in services/driveAccess.js. Do not write role checks for drives anywhere else.
 - Scheduled jobs start in index.js only, never in app.js or in tests.
 - Scope service and driveAccess functions that read the database are async: always await them.
+
+## Drive screen conventions (added Day 4B)
+- Date and time inputs use type="datetime-local" (wall-clock text with no time zone). Never create a Date from that text. Convert only with toIstInputValue and istInputToIso in utils/dates.js, which work on the text and add +05:30 explicitly. Show every stored time through formatDateTime or formatDate.
+- Status badges take their tone from utils/statusTones.js. Pages do not choose tones themselves.
+- What a user may do with a drive is decided by utils/driveRights.js (same rules as the server). Buttons mirror those rules, but the server stays the authority: always show its message when it refuses.
+- Coordinators and volunteers cannot call the companies or policy endpoints (403). Do not call them from screens those roles can open.
+- The WhatsApp message is plain text built in the browser. Never put HTML or personal data in it.

@@ -36,3 +36,47 @@ export function formatDateTime(value) {
   const date = toDate(value)
   return date ? `${dateTimeFormat.format(date)} IST` : EMPTY
 }
+
+const IST_OFFSET_MS = 330 * 60 * 1000
+// Text without Z or an offset would be read in the browser's time zone, so it is refused.
+const ZONED_ISO = /(Z|[+-]\d{2}:?\d{2})$/i
+const IST_INPUT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/
+
+const pad = (number) => String(number).padStart(2, '0')
+
+// Stored UTC time to datetime-local text in IST ('2026-11-20T17:00'), by arithmetic only (D98).
+export function toIstInputValue(isoUtc) {
+  let ms
+  if (isoUtc instanceof Date) ms = isoUtc.getTime()
+  else if (typeof isoUtc === 'string' && ZONED_ISO.test(isoUtc.trim())) ms = Date.parse(isoUtc.trim())
+  else return ''
+  if (Number.isNaN(ms)) return ''
+
+  const ist = new Date(ms + IST_OFFSET_MS)
+  const date = `${ist.getUTCFullYear()}-${pad(ist.getUTCMonth() + 1)}-${pad(ist.getUTCDate())}`
+  return `${date}T${pad(ist.getUTCHours())}:${pad(ist.getUTCMinutes())}`
+}
+
+const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+
+const isLeapYear = (year) => (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0
+
+function daysInMonth(year, month) {
+  return month === 2 && isLeapYear(year) ? 29 : DAYS_IN_MONTH[month - 1]
+}
+
+// datetime-local text (IST wall clock) to ISO text with an explicit +05:30 offset, or '' (D98).
+export function istInputToIso(text) {
+  const match = typeof text === 'string' ? IST_INPUT.exec(text.trim()) : null
+  if (!match) return ''
+  const [, year, month, day, hour, minute, second = '00'] = match
+  const valid =
+    Number(month) >= 1 &&
+    Number(month) <= 12 &&
+    Number(day) >= 1 &&
+    Number(day) <= daysInMonth(Number(year), Number(month)) &&
+    Number(hour) <= 23 &&
+    Number(minute) <= 59 &&
+    Number(second) <= 59
+  return valid ? `${year}-${month}-${day}T${hour}:${minute}:${second}+05:30` : ''
+}
