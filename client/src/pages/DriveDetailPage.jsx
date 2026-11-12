@@ -3,10 +3,13 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ApiError, errorMessage } from '../api/client.js'
 import { getDrive } from '../api/drives.js'
 import { listProgrammes } from '../api/org.js'
+import { listPolicy } from '../api/policy.js'
+import DriveActions from '../components/drives/DriveActions.jsx'
 import WhatsAppDialog from '../components/drives/WhatsAppDialog.jsx'
 import { Alert, Badge, Button, ButtonLink, Card, LoadingState, PageHeader, Table } from '../components/ui'
 import { useAuth } from '../hooks/useAuth.js'
 import { formatDateTime } from '../utils/dates.js'
+import { canManageDrive } from '../utils/driveRights.js'
 import { buildWhatsAppMessage, driveLevelLabel, formatPackage } from '../utils/driveText.js'
 import {
   driveStatusLabel,
@@ -17,10 +20,12 @@ import {
 
 const TITLE = 'Drive'
 const STAFF_ROLES = ['admin', 'po', 'coordinator']
+const POLICY_ROLES = ['admin', 'po']
 
 const hasValue = (value) => value !== null && value !== undefined && String(value).trim() !== ''
 const orDash = (value) => (hasValue(value) ? value : '-')
 const percent = (value) => (hasValue(value) ? `${value}%` : '-')
+const REFRESH_FAILED = 'The page could not refresh. Reload to see the latest.'
 
 // D87: a hidden drive is 404 for a student and 403 for staff; a malformed id is refused with 400.
 function blockedMessage(error) {
@@ -84,9 +89,13 @@ export default function DriveDetailPage() {
   const navigate = useNavigate()
   const [notice] = useState(() => (typeof location.state?.notice === 'string' ? location.state.notice : ''))
   const isStaff = STAFF_ROLES.includes(user.role)
+  const readsPolicy = POLICY_ROLES.includes(user.role)
   const [reloadKey, setReloadKey] = useState(0)
   const [result, setResult] = useState({ key: null, drive: null, error: null })
   const [programmeLoad, setProgrammeLoad] = useState({ items: [], error: '' })
+  const [reopenPolicy, setReopenPolicy] = useState({ loading: readsPolicy, value: null, error: '' })
+  const [actionNotice, setActionNotice] = useState('')
+  const [refreshNote, setRefreshNote] = useState({ key: null, text: '' })
   const [whatsAppOpen, setWhatsAppOpen] = useState(false)
 
   const requestKey = `${id}|${reloadKey}`
@@ -117,6 +126,52 @@ export default function DriveDetailPage() {
       })
     return () => controller.abort()
   }, [])
+
+  // Coordinators and volunteers get 403 from /policy (Drive screen conventions), so only admin and PO ask.
+  useEffect(() => {
+    if (!readsPolicy) return undefined
+    const controller = new AbortController()
+    listPolicy({ signal: controller.signal })
+      .then((policy) => setReopenPolicy({ loading: false, value: policy.registrationReopen ?? null, error: '' }))
+      .catch((error) => {
+        if (controller.signal.aborted || error?.name === 'AbortError') return
+        setReopenPolicy({
+          loading: false,
+          value: null,
+          error: `The reopen setting could not be loaded, so reopening is not offered here. ${errorMessage(error)}`,
+        })
+      })
+    return () => controller.abort()
+  }, [readsPolicy])
+
+  // D94, D109: lifecycle responses are the plain drive, so the page takes targets, registrationState and
+  // hiddenTargetCount only from GET. saved (the action response) is the fallback when that reload fails.
+  async function reloadDrive(saved = null) {
+    const key = requestKey
+    const sameDrive = (current) => current.key === key && current.drive
+    try {
+      const fresh = await getDrive(id)
+      setResult((current) => (sameDrive(current) ? { ...current, drive: fresh } : current))
+      setRefreshNote({ key: null, text: '' })
+    } catch {
+      if (saved) {
+        const { status, dates, criteriaLocked } = saved
+        setResult((current) =>
+          sameDrive(current) ? { ...current, drive: { ...current.drive, status, dates, criteriaLocked } } : current
+        )
+      }
+      setRefreshNote({ key, text: REFRESH_FAILED })
+    }
+  }
+
+  function handleActionDone(saved, message) {
+    setActionNotice(message)
+    return reloadDrive(saved)
+  }
+
+  function handleActionRefused() {
+    return reloadDrive()
+  }
 
   const programmeNames = useMemo(
     () => new Map(programmeLoad.items.map((programme) => [String(programme._id), programme.name])),
@@ -226,8 +281,19 @@ export default function DriveDetailPage() {
       </ul>
 
       <div className="flex flex-col gap-4">
-        {notice && <Alert tone="success">{notice}</Alert>}
+        {(actionNotice || notice) && <Alert tone="success">{actionNotice || notice}</Alert>}
+        {refreshNote.key === requestKey && <Alert tone="warning">{refreshNote.text}</Alert>}
         {!isStaff && <Alert tone="info">Applications for this drive will be available here soon.</Alert>}
+
+        {canManageDrive(user, drive) && (
+          <DriveActions
+            drive={drive}
+            user={user}
+            reopenPolicy={reopenPolicy}
+            onDone={handleActionDone}
+            onRefused={handleActionRefused}
+          />
+        )}
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Card title="Details">

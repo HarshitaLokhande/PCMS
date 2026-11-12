@@ -44,12 +44,16 @@ const IST_INPUT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/
 
 const pad = (number) => String(number).padStart(2, '0')
 
+// Milliseconds of a Date or of ISO text with Z or an explicit offset; NaN for anything else.
+export function zonedIsoToMs(value) {
+  if (value instanceof Date) return value.getTime()
+  if (typeof value === 'string' && ZONED_ISO.test(value.trim())) return Date.parse(value.trim())
+  return Number.NaN
+}
+
 // Stored UTC time to datetime-local text in IST ('2026-11-20T17:00'), by arithmetic only (D98).
 export function toIstInputValue(isoUtc) {
-  let ms
-  if (isoUtc instanceof Date) ms = isoUtc.getTime()
-  else if (typeof isoUtc === 'string' && ZONED_ISO.test(isoUtc.trim())) ms = Date.parse(isoUtc.trim())
-  else return ''
+  const ms = zonedIsoToMs(isoUtc)
   if (Number.isNaN(ms)) return ''
 
   const ist = new Date(ms + IST_OFFSET_MS)

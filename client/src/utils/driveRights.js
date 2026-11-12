@@ -9,3 +9,13 @@ export function isDriveOwner(user, drive) {
   if (user.role === 'po') return drive.level === 'department' && sameId(drive.ownerDepartmentId, user.departmentId)
   return false
 }
+
+// Owners edit, publish, close, complete, unlock and lock criteria.
+export const canManageDrive = isDriveOwner
+
+// mayReopenRegistration on the server: the admin for a university drive, the owner PO for a department drive.
+export function canReopenDrive(user, drive) {
+  if (!user || !drive) return false
+  if (drive.level === 'university') return user.role === 'admin'
+  return user.role === 'po' && canManageDrive(user, drive)
+}
