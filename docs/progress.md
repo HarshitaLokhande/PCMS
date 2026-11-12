@@ -84,3 +84,14 @@ Decisions D79 to D97 in decisions.md.
 Known gaps: notifications for publish, reopen, unlock (Day 5), assignment CRUD routes (Day 7),
 frontend screens (Day 4B), live database not yet re-seeded with companies and drives.
 Next: Day 4B (screens), then Day 5 (rules engine and applications).
+
+## Day 4B (company and drive screens, live re-seed): DONE
+API modules and IST date helpers (datetime-local input, +05:30 explicit); status tones; TagInput, Textarea,
+Checkbox; companies page; drive list (staff table, student cards) and drive detail with targets and a Copy
+WhatsApp message dialog; drive create and edit form with targets and locked mode; PO cannot delete targets
+outside their scope (409); lifecycle buttons (publish, close, reopen, unlock, lock, complete) with reason
+dialogs and a reload from the server after each action. Live database re-seeded with companies and drives.
+Decisions D98 to D110 in decisions.md.
+Known gaps: students cannot apply yet (Day 5); no notifications yet (Day 5); coordinators see no drives until
+assignment routes exist (Day 7); ProfileForm still has its own tag input (polish).
+Next: Day 5 (rules engine, applications, notifications).
