@@ -109,3 +109,8 @@ Do not add other frameworks or libraries without asking.
 - What a user may do with a drive is decided by utils/driveRights.js (same rules as the server). Buttons mirror those rules, but the server stays the authority: always show its message when it refuses.
 - Coordinators and volunteers cannot call the companies or policy endpoints (403). Do not call them from screens those roles can open.
 - The WhatsApp message is plain text built in the browser. Never put HTML or personal data in it.
+
+## Engine conventions (added Day 5)
+- services/rulesEngine.js is a pure function: it requires no models, no database, no logger and does not read the clock. The time comes in as student.now.
+- Policy values are read by setting name from the policy argument. A missing required setting throws an Error.
+- Reasons are objects { code, message }.
