@@ -27,6 +27,8 @@ const PROCESS_STARTED =
 const REVIEW_ROLES = ['admin', 'po'];
 const APPLICANT_ROLES = ['admin', 'po', 'coordinator'];
 const UPDATE_OPTIONS = { returnDocument: 'after', runValidators: true };
+// D124: only an Applied application with a Pending review is in the queue and can be decided.
+const AWAITING_REVIEW = { 'review.status': 'Pending', status: 'Applied' };
 
 // Staff lists never carry projects, links, skills or the declaration from the snapshot.
 const SNAPSHOT_SUMMARY_FIELDS = [
@@ -290,18 +292,17 @@ async function resolveReview(applicationId, { decision, reason }, actor, now = n
   if (!application) throw notFound('Application not found');
   if (!covers(applicationScopeFor(actor), application)) throw forbidden('This application is outside your scope');
   const before = { status: application.status, review: application.review };
-  if (!application.review || application.review.status !== 'Pending') {
+  if (application.status !== 'Applied' || !application.review || application.review.status !== 'Pending') {
     throw conflict('This application is not waiting for a review');
   }
 
   const approve = decision === 'approve';
-  const filter = { _id: application._id, 'review.status': 'Pending' };
+  const filter = { _id: application._id, ...AWAITING_REVIEW };
   const update = {
     $set: { review: { status: approve ? 'Approved' : 'Rejected', decidedBy: actor.id, reason, decidedAt: now } },
   };
   if (!approve) {
     assertTransition(APPLICATION_TRANSITIONS, application.status, 'Rejected', 'application');
-    filter.status = application.status;
     update.$set.status = 'Rejected';
     update.$push = { statusHistory: { status: 'Rejected', by: actor.id, at: now, note: reason } };
   }
@@ -353,7 +354,7 @@ async function findScopedPage(scope, conditions, sort, { page, limit }) {
   return { applications: applications.filter((application) => covers(scope, application)), total };
 }
 
-// D122: held applications waiting for a decision, newest first.
+// D122, D124: held applications waiting for a decision, newest first.
 async function listReviews(actor, query, now = new Date()) {
   assertRole(actor, REVIEW_ROLES);
   const { page, limit } = query;
@@ -362,7 +363,7 @@ async function listReviews(actor, query, now = new Date()) {
 
   const { applications, total } = await findScopedPage(
     scope,
-    { 'review.status': 'Pending' },
+    AWAITING_REVIEW,
     { appliedAt: -1, _id: -1 },
     query
   );

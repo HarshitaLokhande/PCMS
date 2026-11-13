@@ -447,6 +447,39 @@ describe('POST /api/applications/:id/review (APP-16, D122, A.1.1)', () => {
     expect((await Application.findById(application._id).lean()).status).toBe('Withdrawn');
   });
 
+  it.each(['approve', 'reject'])(
+    '%s on a held application withdrawn by the student gives 409 and changes nothing (D124)',
+    async (decision) => {
+      const student = await createStudentUser();
+      const application = await makeApplication({ student, drive, held: true });
+      expect((await withdrawFrom(student, application._id)).status).toBe(200);
+      const before = await Application.findById(application._id).lean();
+
+      for (const user of [po, admin]) {
+        const res = await review(user, application._id, { decision, reason: 'Documents checked in person' });
+        expect(res.status).toBe(409);
+        expect(res.body.code).toBe('CONFLICT');
+        expect(res.body.message).toBe('This application is not waiting for a review');
+        expect(res.body.data).toBeUndefined();
+      }
+
+      const after = await Application.findById(application._id).lean();
+      expect(plain(after)).toEqual(plain(before));
+      expect(after.status).toBe('Withdrawn');
+      expect(after.review.status).toBe('Pending');
+      expect(await reviewAudits()).toHaveLength(0);
+    }
+  );
+
+  it('an out-of-scope PO still gets 403, not 409, for a withdrawn held application', async () => {
+    const application = await makeApplication({ drive, held: true, status: 'Withdrawn' });
+    const res = await review(await createPo(deptB, catX), application._id, {
+      decision: 'approve',
+      reason: 'Documents checked',
+    });
+    expect(res.status).toBe(403);
+  });
+
   it('two simultaneous decisions give one 200 and one 409', async () => {
     const application = await makeApplication({ drive, held: true });
 
@@ -611,6 +644,28 @@ describe('GET /api/applications/reviews (D122)', () => {
     } finally {
       driveSpy.mockRestore();
     }
+  });
+
+  it('a held application that was withdrawn leaves the queue and the count, and keeps review Pending (D124)', async () => {
+    const { drive, heldBX, heldAY, heldAX } = await seed();
+    const student = await createStudentUser();
+    const withdrawn = await makeApplication({ student, drive, held: true, appliedAt: new Date('2026-11-09T05:00:00Z') });
+
+    const beforeWithdraw = await listReviews(admin);
+    expect(beforeWithdraw.body.data.map((item) => item.id)).toContain(String(withdrawn._id));
+    expect(beforeWithdraw.body.meta.total).toBe(4);
+
+    expect((await withdrawFrom(student, withdrawn._id)).status).toBe(200);
+    expect((await Application.findById(withdrawn._id).lean()).review.status).toBe('Pending');
+
+    const res = await listReviews(admin);
+    expect(res.status).toBe(200);
+    expect(res.body.data.map((item) => item.id)).toEqual([String(heldBX._id), String(heldAY._id), String(heldAX._id)]);
+    expect(res.body.meta.total).toBe(3);
+
+    const scoped = await listReviews(await createPo(deptA, catX));
+    expect(scoped.body.data.map((item) => item.id)).toEqual([String(heldAX._id)]);
+    expect(scoped.body.meta.total).toBe(1);
   });
 
   it.each(['coordinator', 'volunteer', 'training', 'student'])('%s gets 403', async (role) => {
