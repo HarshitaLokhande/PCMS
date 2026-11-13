@@ -14,6 +14,7 @@ const {
   canViewDrive,
   visibleTargets,
   hiddenTargetCount,
+  hiddenDriveError,
 } = require('./driveAccess');
 const { toDriveDto, registrationStatus } = require('./driveDto');
 const { closeExpiredDrives, closeIfExpired } = require('./driveLifecycleService');
@@ -407,7 +408,6 @@ async function updateDrive(id, input, actor) {
 }
 
 const STUDENT_HIDDEN_FIELDS = ['createdBy', 'criteriaLocked', 'publishedAt'];
-const ASSIGNED_ROLES = ['coordinator', 'volunteer'];
 
 // Only the caller's visible targets are shown; staff also get how many are hidden (D107).
 function toReadDto(drive, { company, viewer, user, now }) {
@@ -421,14 +421,6 @@ function toReadDto(drive, { company, viewer, user, now }) {
     dto.hiddenTargetCount = hiddenTargetCount(viewer, drive);
   }
   return dto;
-}
-
-// D87, D27: a student gets 404, a coordinator or volunteer 403 (also for a missing drive), others 404 or 403.
-function hiddenDriveError(user, drive) {
-  if (user.role === 'student') return notFound('Drive not found');
-  if (ASSIGNED_ROLES.includes(user.role)) return forbidden('You are not assigned to this drive');
-  if (!drive) return notFound('Drive not found');
-  return forbidden('This drive is outside your scope');
 }
 
 async function getDrive(id, user, now = new Date()) {

@@ -12,6 +12,7 @@ const {
   reopenDriveSchema,
   unlockCriteriaSchema,
 } = require('./driveSchemas');
+const { applicantsQuerySchema } = require('./applicationSchemas');
 const drives = require('../controllers/driveController');
 const applications = require('../controllers/applicationController');
 
@@ -71,6 +72,15 @@ router.post(
   requireRole('student'),
   validate({ params: idParamsSchema, body: applyBodySchema }),
   applications.apply
+);
+
+// Visibility (D87) and snapshot scope (D123) are checked in the service.
+router.get(
+  '/:id/applicants',
+  authenticate,
+  requireRole('admin', 'po', 'coordinator'),
+  validate({ params: idParamsSchema, query: applicantsQuerySchema }),
+  applications.listDriveApplicants
 );
 
 module.exports = router;

@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 const CoordinatorAssignment = require('../models/CoordinatorAssignment');
 
 const isEmptyId = (id) => id == null || id === '';
-const sameId = (a, b) => !isEmptyId(a) && !isEmptyId(b) && String(a) === String(b);
+const sameId = (a, b) => !isEmptyId(a) && !isEmptyId(b) && String(a).toLowerCase() === String(b).toLowerCase();
 const toObjectId = (id) => new mongoose.Types.ObjectId(String(id));
 const userIdOf = (user) => (user ? user.id ?? user._id : null);
 
@@ -74,15 +74,19 @@ function scopeToFilter(scope) {
   return filter;
 }
 
+function poFilter(user) {
+  const filter = { departmentId: toObjectId(user.departmentId) };
+  if (!isEmptyId(user.categoryId)) filter.categoryId = toObjectId(user.categoryId);
+  return filter;
+}
+
 // Returns a StudentProfile filter for listings. null means the user sees nobody.
 async function studentFilterFor(user) {
   if (!user) return null;
   if (user.role === 'admin') return {};
   if (user.role === 'po') {
     if (isEmptyId(user.departmentId)) return null;
-    const filter = { departmentId: toObjectId(user.departmentId) };
-    if (!isEmptyId(user.categoryId)) filter.categoryId = toObjectId(user.categoryId);
-    return filter;
+    return poFilter(user);
   }
   if (user.role === 'coordinator') {
     const assignments = await loadScopedAssignments(user);
@@ -94,10 +98,33 @@ async function studentFilterFor(user) {
   return null;
 }
 
+const SNAPSHOT = 'profileSnapshot';
+const onSnapshot = (filter) =>
+  Object.fromEntries(Object.entries(filter).map(([key, value]) => [`${SNAPSHOT}.${key}`, value]));
+
+// D122, D123: applications are scoped by the department, category and programme in their snapshot.
+// Returns { filter, covers } (an Application filter and the same rule as a predicate on a snapshot),
+// or null when the user sees no application. A coordinator is scoped by the given assignment only.
+function applicationScopeFor(user, assignment = null) {
+  if (!user) return null;
+  if (user.role === 'admin') return { filter: {}, covers: () => true };
+  if (user.role === 'po') {
+    if (isEmptyId(user.departmentId)) return null;
+    return { filter: onSnapshot(poFilter(user)), covers: (snapshot) => poCovers(user, snapshot) };
+  }
+  if (user.role === 'coordinator') {
+    const scope = assignment ? assignment.scope : null;
+    if (!isUsableScope(scope)) return null;
+    return { filter: onSnapshot(scopeToFilter(scope)), covers: (snapshot) => scopeCovers(scope, snapshot) };
+  }
+  return null;
+}
+
 module.exports = {
   loadScopedAssignments,
   scopeCovers,
   canViewStudent,
   canVerifyStudent,
   studentFilterFor,
+  applicationScopeFor,
 };

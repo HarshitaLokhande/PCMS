@@ -17,4 +17,47 @@ const listMyApplications = asyncHandler(async (req, res) => {
   return ok(res, items, 200, meta);
 });
 
-module.exports = { previewEligibility, apply, listMyApplications };
+const withdraw = asyncHandler(async (req, res) => {
+  const application = await applicationService.withdraw(
+    req.validated.params.id,
+    req.validated.body,
+    req.user,
+    new Date()
+  );
+  return ok(res, { application });
+});
+
+const resolveReview = asyncHandler(async (req, res) => {
+  const application = await applicationService.resolveReview(
+    req.validated.params.id,
+    req.validated.body,
+    req.user,
+    new Date()
+  );
+  return ok(res, { application });
+});
+
+const listReviews = asyncHandler(async (req, res) => {
+  const { items, meta } = await applicationService.listReviews(req.user, req.validated.query, new Date());
+  return ok(res, items, 200, meta);
+});
+
+const listDriveApplicants = asyncHandler(async (req, res) => {
+  const { items, meta } = await applicationService.listDriveApplicants(
+    req.validated.params.id,
+    req.user,
+    req.validated.query,
+    new Date()
+  );
+  return ok(res, items, 200, meta);
+});
+
+module.exports = {
+  previewEligibility,
+  apply,
+  listMyApplications,
+  withdraw,
+  resolveReview,
+  listReviews,
+  listDriveApplicants,
+};

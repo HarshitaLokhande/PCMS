@@ -4,6 +4,7 @@ const StudentProfile = require('../models/StudentProfile');
 const CoordinatorAssignment = require('../models/CoordinatorAssignment');
 const { scopeCovers } = require('./studentScopeService');
 const { toTargetDto } = require('./driveDto');
+const { forbidden, notFound } = require('../utils/AppError');
 
 const ASSIGNED_ROLES = ['coordinator', 'volunteer'];
 
@@ -152,6 +153,14 @@ function hiddenTargetCount(viewer, drive) {
   return (drive.targets || []).length - visibleTargets(viewer, drive).length;
 }
 
+// D87, D27: a student gets 404, a coordinator or volunteer 403 (also for a missing drive), others 404 or 403.
+function hiddenDriveError(user, drive) {
+  if (user.role === 'student') return notFound('Drive not found');
+  if (ASSIGNED_ROLES.includes(user.role)) return forbidden('You are not assigned to this drive');
+  if (!drive) return notFound('Drive not found');
+  return forbidden('This drive is outside your scope');
+}
+
 module.exports = {
   isDriveOwner,
   mayReopenRegistration,
@@ -161,4 +170,6 @@ module.exports = {
   canEvaluateDrive,
   visibleTargets,
   hiddenTargetCount,
+  assignmentFor,
+  hiddenDriveError,
 };

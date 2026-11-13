@@ -2,16 +2,53 @@ const Application = require('../models/Application');
 const Drive = require('../models/Drive');
 const Company = require('../models/Company');
 const { audit } = require('./auditService');
-const { loadDriveViewer, canEvaluateDrive } = require('./driveAccess');
+const {
+  loadDriveViewer,
+  canEvaluateDrive,
+  canViewDrive,
+  assignmentFor,
+  hiddenDriveError,
+} = require('./driveAccess');
 const { registrationStatus } = require('./driveDto');
 const { closeIfExpired } = require('./driveLifecycleService');
 const { evaluateForStudents, idKey } = require('./evaluationService');
+const { applicationScopeFor } = require('./studentScopeService');
 const { STATUS } = require('./rulesEngine');
 const { AUDIT_ACTIONS } = require('../utils/auditActions');
+const { APPLICATION_TRANSITIONS, assertTransition } = require('../utils/transitions');
 const { AppError, conflict, forbidden, notFound } = require('../utils/AppError');
 
 const DUPLICATE_KEY = 11000;
 const ALREADY_APPLIED = 'You have already applied to this drive';
+const CHANGED_MEANWHILE = 'The application changed in the meantime. Reload it and try again.';
+const PROCESS_STARTED_STATUSES = ['InProgress', 'Completed'];
+const PROCESS_STARTED =
+  'Withdrawing after the process has started needs a debarment decision, which is not available yet';
+const REVIEW_ROLES = ['admin', 'po'];
+const APPLICANT_ROLES = ['admin', 'po', 'coordinator'];
+const UPDATE_OPTIONS = { returnDocument: 'after', runValidators: true };
+
+// Staff lists never carry projects, links, skills or the declaration from the snapshot.
+const SNAPSHOT_SUMMARY_FIELDS = [
+  'name',
+  'email',
+  'enrollmentNo',
+  'programmeId',
+  'batch',
+  'cgpa',
+  'tenthPercent',
+  'twelfthPercent',
+  'activeBacklogs',
+  'verified',
+];
+const SNAPSHOT_SCOPE_FIELDS = ['departmentId', 'categoryId', 'programmeId'];
+const snapshotProjection = (fields) => fields.map((field) => `profileSnapshot.${field}`).join(' ');
+const STAFF_LIST_PROJECTION = `studentId driveId targetIndex status review eligibilityResult appliedAt ${snapshotProjection([
+  ...new Set([...SNAPSHOT_SUMMARY_FIELDS, ...SNAPSHOT_SCOPE_FIELDS]),
+])}`;
+
+const sameId = (a, b) => a != null && b != null && String(a).toLowerCase() === String(b).toLowerCase();
+const emptyPage = (page, limit) => ({ items: [], meta: { page, limit, total: 0 } });
 
 const toPlain = (doc) => (doc && typeof doc.toObject === 'function' ? doc.toObject() : doc);
 
@@ -197,4 +234,179 @@ async function listMyApplications(actor, query, now = new Date()) {
   return { items, meta: { page, limit, total } };
 }
 
-module.exports = { previewEligibility, apply, listMyApplications, toApplicationDto };
+// For forbidSelfStatusChange: the student (user id) an application belongs to, or null.
+async function studentIdOf(applicationId) {
+  const application = await Application.findById(applicationId).select('studentId').lean();
+  return application ? String(application.studentId).toLowerCase() : null;
+}
+
+// D121: own application only; after the process starts a debarment proposal is needed (Day 6), so 409 until then.
+async function withdraw(applicationId, { note } = {}, actor, now = new Date()) {
+  assertStudent(actor);
+  const application = await Application.findById(applicationId).select('studentId driveId status').lean();
+  if (!application) throw notFound('Application not found');
+  if (!sameId(application.studentId, actor.id)) throw forbidden('You can withdraw only your own application');
+  assertTransition(APPLICATION_TRANSITIONS, application.status, 'Withdrawn', 'application');
+
+  const drive = await Drive.findById(application.driveId).select('status').lean();
+  if (drive && PROCESS_STARTED_STATUSES.includes(drive.status)) throw conflict(PROCESS_STARTED);
+
+  const text = note ? note : undefined;
+  const entry = { status: 'Withdrawn', by: actor.id, at: now, ...(text ? { note: text } : {}) };
+  const updated = await Application.findOneAndUpdate(
+    { _id: application._id, studentId: application.studentId, status: application.status },
+    { $set: { status: 'Withdrawn' }, $push: { statusHistory: entry } },
+    UPDATE_OPTIONS
+  )
+    .select('-profileSnapshot')
+    .lean();
+  if (!updated) throw conflict(CHANGED_MEANWHILE);
+
+  await audit({
+    actorId: actor.id,
+    action: AUDIT_ACTIONS.APPLICATION_STATUS_CHANGED,
+    entityType: 'Application',
+    entityId: updated._id,
+    driveId: updated.driveId,
+    before: { status: application.status },
+    after: { status: updated.status },
+    reason: text,
+  });
+  return toApplicationDto(updated);
+}
+
+function assertRole(actor, roles) {
+  if (!actor || !roles.includes(actor.role)) throw forbidden('You do not have permission to do this');
+}
+
+const covers = (scope, application) => scope !== null && scope.covers(application.profileSnapshot || {}) === true;
+
+// D122, APP-16: the admin or a PO whose department (and category) matches the snapshot decides a held application.
+async function resolveReview(applicationId, { decision, reason }, actor, now = new Date()) {
+  assertRole(actor, REVIEW_ROLES);
+  const application = await Application.findById(applicationId)
+    .select(`studentId driveId status review ${snapshotProjection(SNAPSHOT_SCOPE_FIELDS)}`)
+    .lean();
+  if (!application) throw notFound('Application not found');
+  if (!covers(applicationScopeFor(actor), application)) throw forbidden('This application is outside your scope');
+  const before = { status: application.status, review: application.review };
+  if (!application.review || application.review.status !== 'Pending') {
+    throw conflict('This application is not waiting for a review');
+  }
+
+  const approve = decision === 'approve';
+  const filter = { _id: application._id, 'review.status': 'Pending' };
+  const update = {
+    $set: { review: { status: approve ? 'Approved' : 'Rejected', decidedBy: actor.id, reason, decidedAt: now } },
+  };
+  if (!approve) {
+    assertTransition(APPLICATION_TRANSITIONS, application.status, 'Rejected', 'application');
+    filter.status = application.status;
+    update.$set.status = 'Rejected';
+    update.$push = { statusHistory: { status: 'Rejected', by: actor.id, at: now, note: reason } };
+  }
+  const updated = await Application.findOneAndUpdate(filter, update, UPDATE_OPTIONS).select('-profileSnapshot').lean();
+  if (!updated) throw conflict(CHANGED_MEANWHILE);
+
+  await audit({
+    actorId: actor.id,
+    action: AUDIT_ACTIONS.ELIGIBILITY_REVIEWED,
+    entityType: 'Application',
+    entityId: updated._id,
+    driveId: updated.driveId,
+    before,
+    after: { status: updated.status, review: updated.review },
+    reason,
+  });
+  return toApplicationDto(updated);
+}
+
+const snapshotSummary = (snapshot = {}) =>
+  Object.fromEntries(SNAPSHOT_SUMMARY_FIELDS.map((field) => [field, snapshot[field] ?? null]));
+
+function toStaffListItem(application) {
+  return {
+    id: application._id,
+    studentId: application.studentId,
+    driveId: application.driveId,
+    targetIndex: application.targetIndex,
+    status: application.status,
+    review: application.review,
+    eligibilityResult: application.eligibilityResult,
+    appliedAt: application.appliedAt,
+    snapshot: snapshotSummary(application.profileSnapshot || {}),
+  };
+}
+
+// The database filter does the scoping; the predicate is a second check on every row that is returned.
+async function findScopedPage(scope, conditions, sort, { page, limit }) {
+  const filter = { ...conditions, ...scope.filter };
+  const [applications, total] = await Promise.all([
+    Application.find(filter)
+      .select(STAFF_LIST_PROJECTION)
+      .sort(sort)
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+    Application.countDocuments(filter),
+  ]);
+  return { applications: applications.filter((application) => covers(scope, application)), total };
+}
+
+// D122: held applications waiting for a decision, newest first.
+async function listReviews(actor, query, now = new Date()) {
+  assertRole(actor, REVIEW_ROLES);
+  const { page, limit } = query;
+  const scope = applicationScopeFor(actor);
+  if (!scope) return emptyPage(page, limit);
+
+  const { applications, total } = await findScopedPage(
+    scope,
+    { 'review.status': 'Pending' },
+    { appliedAt: -1, _id: -1 },
+    query
+  );
+  const drivesById = await loadDriveSummaries(applications, now);
+  const items = applications.map((application) => ({
+    ...toStaffListItem(application),
+    drive: drivesById.get(String(application.driveId)) ?? null,
+  }));
+  return { items, meta: { page, limit, total } };
+}
+
+// D123: applicants of a drive the caller can see, limited to the snapshots in the caller's scope.
+async function listDriveApplicants(driveId, actor, query, now = new Date()) {
+  assertRole(actor, APPLICANT_ROLES);
+  const drive = await closeIfExpired(driveId, now);
+  const viewer = await loadDriveViewer(actor);
+  if (canViewDrive(viewer, drive) !== true) throw hiddenDriveError(actor, drive);
+
+  const { page, limit, status, review, verified } = query;
+  const scope = applicationScopeFor(actor, actor.role === 'coordinator' ? assignmentFor(viewer, drive) : null);
+  if (!scope) return emptyPage(page, limit);
+
+  const conditions = { driveId: drive._id };
+  if (status) conditions.status = status;
+  if (review) conditions['review.status'] = review;
+  if (verified !== undefined) conditions['profileSnapshot.verified'] = verified;
+
+  const { applications, total } = await findScopedPage(
+    scope,
+    conditions,
+    { 'profileSnapshot.enrollmentNo': 1, _id: 1 },
+    query
+  );
+  return { items: applications.map(toStaffListItem), meta: { page, limit, total } };
+}
+
+module.exports = {
+  previewEligibility,
+  apply,
+  listMyApplications,
+  toApplicationDto,
+  studentIdOf,
+  withdraw,
+  resolveReview,
+  listReviews,
+  listDriveApplicants,
+};
