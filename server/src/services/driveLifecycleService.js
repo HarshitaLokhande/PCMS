@@ -5,6 +5,7 @@ const { getPolicy } = require('./policyService');
 const { getSystemUserId } = require('./systemUser');
 const { isDriveOwner, mayReopenRegistration } = require('./driveAccess');
 const { toDriveDto } = require('./driveDto');
+const notificationService = require('./notificationService');
 const { DRIVE_TRANSITIONS, assertTransition } = require('../utils/transitions');
 const { AUDIT_ACTIONS } = require('../utils/auditActions');
 const { badRequest, conflict, forbidden, notFound } = require('../utils/AppError');
@@ -115,6 +116,7 @@ async function publish(driveId, actor, now = new Date()) {
     before: { status: drive.status, criteriaLocked: drive.criteriaLocked, publishedAt: drive.publishedAt ?? null },
     after: { status: published.status, criteriaLocked: published.criteriaLocked, publishedAt: published.publishedAt },
   });
+  await notificationService.runTrigger(() => notificationService.notifyEligiblePool(published, now));
   return toDto(published);
 }
 
@@ -165,6 +167,7 @@ async function reopen(driveId, { reason, registrationClosesAt }, actor, now = ne
     after: { status: reopened.status, dates: { registrationClosesAt: reopened.dates.registrationClosesAt } },
     reason,
   });
+  await notificationService.runTrigger(() => notificationService.notifyRegistrationReopened(reopened));
   return toDto(reopened);
 }
 
@@ -184,6 +187,7 @@ async function unlockCriteria(driveId, { reason }, actor, now = new Date()) {
     after: { criteriaLocked: false },
     reason,
   });
+  await notificationService.runTrigger(() => notificationService.notifyCriteriaUnlocked(unlocked));
   return toDto(unlocked);
 }
 

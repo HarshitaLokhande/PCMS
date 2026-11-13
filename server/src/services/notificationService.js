@@ -1,0 +1,263 @@
+// D125: the only place that creates or reads notifications. Never cached; a user reads only their own (NOT-4).
+const mongoose = require('mongoose');
+const Notification = require('../models/Notification');
+const User = require('../models/User');
+const StudentProfile = require('../models/StudentProfile');
+const Company = require('../models/Company');
+const Application = require('../models/Application');
+const { NOTIFICATION_TYPES } = require('../models/enums');
+const { evaluateForStudents, idKey } = require('./evaluationService');
+const { STATUS } = require('./rulesEngine');
+const logger = require('../utils/logger');
+const { notFound } = require('../utils/AppError');
+
+const MESSAGE_MAX = 300;
+const DATA_MAX_KEYS = 10;
+
+const IST_FORMAT = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
+});
+const formatIst = (date) => `${IST_FORMAT.format(date)} IST`;
+
+// Messages carry user text (company names, review reasons), so they are cut to the allowed length.
+const fitMessage = (text) => {
+  const value = String(text).trim();
+  return value.length <= MESSAGE_MAX ? value : `${value.slice(0, MESSAGE_MAX - 1)}…`;
+};
+
+const isPlainObject = (value) =>
+  value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype;
+
+function toData(data) {
+  if (data === undefined) return undefined;
+  if (!isPlainObject(data) || Object.keys(data).length > DATA_MAX_KEYS) {
+    throw new TypeError('Notification data must be a small plain object');
+  }
+  return Object.fromEntries(
+    Object.entries(data).map(([key, value]) => [key, value instanceof mongoose.Types.ObjectId ? String(value) : value])
+  );
+}
+
+const logFailure = (err) => logger.error('Notification failed:', (err && err.name) || 'Error');
+
+// Returns the number of notifications created; never throws (D125).
+async function notify(userIds, { type, message, data } = {}) {
+  try {
+    if (!NOTIFICATION_TYPES.includes(type)) throw new TypeError('Unknown notification type');
+    const text = typeof message === 'string' ? message.trim() : '';
+    if (text.length < 1 || text.length > MESSAGE_MAX) throw new TypeError('Notification message must be 1 to 300 characters');
+    const payload = toData(data);
+
+    const ids = [...new Set((userIds || []).filter((id) => mongoose.isObjectIdOrHexString(id)).map(idKey))];
+    if (ids.length === 0) return 0;
+    const created = await Notification.insertMany(
+      ids.map((userId) => ({ userId, type, message: text, ...(payload ? { data: payload } : {}) }))
+    );
+    return created.length;
+  } catch (err) {
+    logFailure(err);
+    return 0;
+  }
+}
+
+// Runs a trigger so that its failure can never fail the action that caused it (D125).
+async function runTrigger(trigger) {
+  try {
+    return await trigger();
+  } catch (err) {
+    logFailure(err);
+    return 0;
+  }
+}
+
+function toNotificationDto(notification) {
+  return {
+    id: notification._id,
+    type: notification.type,
+    message: notification.message,
+    data: notification.data ?? null,
+    read: notification.read,
+    createdAt: notification.createdAt,
+  };
+}
+
+async function listMine(actor, query) {
+  const { page, limit, unread } = query;
+  const filter = { userId: actor.id };
+  if (unread !== undefined) filter.read = !unread;
+  const [notifications, total] = await Promise.all([
+    Notification.find(filter)
+      .sort({ createdAt: -1, _id: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+    Notification.countDocuments(filter),
+  ]);
+  return { items: notifications.map(toNotificationDto), meta: { page, limit, total } };
+}
+
+async function unreadCount(actor) {
+  return { count: await Notification.countDocuments({ userId: actor.id, read: false }) };
+}
+
+// Another user's notification gives the same 404 as an unknown id.
+async function markRead(id, actor) {
+  const notification = await Notification.findOneAndUpdate(
+    { _id: id, userId: actor.id },
+    { $set: { read: true } },
+    { returnDocument: 'after' }
+  ).lean();
+  if (!notification) throw notFound('Notification not found');
+  return toNotificationDto(notification);
+}
+
+async function markAllRead(actor) {
+  const result = await Notification.updateMany({ userId: actor.id, read: false }, { $set: { read: true } });
+  return { updated: result.modifiedCount };
+}
+
+// D26: active POs of the snapshot's department and, when the PO has a category, the same category.
+async function poRecipientsFor(snapshotLike) {
+  if (!snapshotLike || snapshotLike.departmentId == null) return [];
+  const categoryMatch = [{ categoryId: null }];
+  if (snapshotLike.categoryId != null) categoryMatch.push({ categoryId: snapshotLike.categoryId });
+  const users = await User.find({
+    role: 'po',
+    active: true,
+    departmentId: snapshotLike.departmentId,
+    $or: categoryMatch,
+  })
+    .select('_id')
+    .lean();
+  return users.map((user) => String(user._id));
+}
+
+async function companyNameOf(drive) {
+  const company = await Company.findById(drive.companyId).select('name').lean();
+  return company ? company.name : 'a company';
+}
+
+// D119, D126: every student of a target's programme and batch whose engine result is not NotEligible.
+async function notifyEligiblePool(drive, now = new Date()) {
+  return runTrigger(async () => {
+    const targets = drive.targets || [];
+    if (targets.length === 0) return 0;
+    const profiles = await StudentProfile.find({
+      $or: targets.map((target) => ({ programmeId: target.programmeId, batch: target.yearOfPassing })),
+    })
+      .select('userId')
+      .lean();
+    if (profiles.length === 0) return 0;
+
+    const [results, companyName] = await Promise.all([
+      evaluateForStudents(
+        drive,
+        profiles.map((profile) => profile.userId),
+        now
+      ),
+      companyNameOf(drive),
+    ]);
+    const recipients = [...results.entries()]
+      .filter(([, evaluation]) => evaluation.result.status !== STATUS.NOT_ELIGIBLE)
+      .map(([userId]) => userId);
+    return notify(recipients, {
+      type: 'drive_new',
+      message: fitMessage(
+        `New drive: ${companyName}, ${drive.roleTitle}. Register by ${formatIst(drive.dates.registrationClosesAt)}`
+      ),
+      data: { driveId: drive._id },
+    });
+  });
+}
+
+async function notifyApplicants(drive, type, buildMessage) {
+  return runTrigger(async () => {
+    const [studentIds, companyName] = await Promise.all([
+      Application.distinct('studentId', { driveId: drive._id }),
+      companyNameOf(drive),
+    ]);
+    if (studentIds.length === 0) return 0;
+    return notify(
+      studentIds.map(String),
+      { type, message: fitMessage(buildMessage(companyName)), data: { driveId: drive._id } }
+    );
+  });
+}
+
+const notifyCriteriaUnlocked = (drive) =>
+  notifyApplicants(drive, 'criteria_unlocked', (companyName) => `Criteria were unlocked for ${companyName}`);
+
+const notifyRegistrationReopened = (drive) =>
+  notifyApplicants(
+    drive,
+    'registration_closing',
+    (companyName) =>
+      `Registration was reopened for ${companyName} until ${formatIst(drive.dates.registrationClosesAt)}`
+  );
+
+// B.1, D126: the student hears that the application arrived; a held one also goes to the POs in scope.
+async function notifyApplicationReceived(application, drive) {
+  return runTrigger(async () => {
+    const held = application.review && application.review.status === 'Pending';
+    const snapshot = application.profileSnapshot || {};
+    const [companyName, poIds] = await Promise.all([
+      companyNameOf(drive),
+      held ? poRecipientsFor(snapshot) : [],
+    ]);
+    const sent = await notify([String(application.studentId)], {
+      type: 'application_received',
+      message: fitMessage(
+        held
+          ? `Your application to ${companyName} is held for review`
+          : `Your application to ${companyName} was received`
+      ),
+      data: { driveId: drive._id, applicationId: application._id },
+    });
+    if (!held) return sent;
+    return (
+      sent +
+      (await notify(poIds, {
+        type: 'review_pending',
+        message: fitMessage(`Review needed: ${snapshot.name || 'A student'} applied to ${companyName}`),
+        data: { applicationId: application._id },
+      }))
+    );
+  });
+}
+
+async function notifyReviewDecision(application, drive, { decision, reason }) {
+  return runTrigger(async () => {
+    const companyName = await companyNameOf(drive);
+    return notify([String(application.studentId)], {
+      type: 'result',
+      message: fitMessage(
+        decision === 'approve'
+          ? `Your application to ${companyName} was approved on review`
+          : `Your application to ${companyName} was rejected on review: ${reason}`
+      ),
+      data: { driveId: drive._id, applicationId: application._id },
+    });
+  });
+}
+
+module.exports = {
+  MESSAGE_MAX,
+  notify,
+  runTrigger,
+  listMine,
+  unreadCount,
+  markRead,
+  markAllRead,
+  poRecipientsFor,
+  notifyEligiblePool,
+  notifyCriteriaUnlocked,
+  notifyRegistrationReopened,
+  notifyApplicationReceived,
+  notifyReviewDecision,
+};

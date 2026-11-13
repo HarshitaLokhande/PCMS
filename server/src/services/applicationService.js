@@ -13,6 +13,7 @@ const { registrationStatus } = require('./driveDto');
 const { closeIfExpired } = require('./driveLifecycleService');
 const { evaluateForStudents, idKey } = require('./evaluationService');
 const { applicationScopeFor } = require('./studentScopeService');
+const notificationService = require('./notificationService');
 const { STATUS } = require('./rulesEngine');
 const { AUDIT_ACTIONS } = require('../utils/auditActions');
 const { APPLICATION_TRANSITIONS, assertTransition } = require('../utils/transitions');
@@ -185,6 +186,7 @@ async function apply(driveId, actor, now = new Date()) {
     before: null,
     after: { status: application.status, review: { status: application.review.status } },
   });
+  await notificationService.runTrigger(() => notificationService.notifyApplicationReceived(application, drive));
   return toApplicationDto(application);
 }
 
@@ -318,6 +320,10 @@ async function resolveReview(applicationId, { decision, reason }, actor, now = n
     before,
     after: { status: updated.status, review: updated.review },
     reason,
+  });
+  await notificationService.runTrigger(async () => {
+    const drive = await Drive.findById(updated.driveId).select('companyId').lean();
+    if (drive) await notificationService.notifyReviewDecision(updated, drive, { decision, reason });
   });
   return toApplicationDto(updated);
 }
