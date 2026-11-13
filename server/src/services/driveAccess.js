@@ -114,6 +114,15 @@ function canViewDrive(viewer, drive) {
   return false;
 }
 
+// Eligibility preview and apply: the read rule, except that a student without a profile reaches any
+// non-Draft drive, so the answer can be PROFILE_MISSING instead of 404.
+function canEvaluateDrive(viewer, drive) {
+  const user = userOf(viewer);
+  if (!user || user.role !== 'student' || !drive) return false;
+  if (profileOf(viewer) === null) return drive.status !== 'Draft';
+  return canViewDrive(viewer, drive);
+}
+
 function targetRuleFor(viewer, drive) {
   const user = userOf(viewer);
   if (!user) return null;
@@ -149,6 +158,7 @@ module.exports = {
   loadDriveViewer,
   driveFilterFor,
   canViewDrive,
+  canEvaluateDrive,
   visibleTargets,
   hiddenTargetCount,
 };

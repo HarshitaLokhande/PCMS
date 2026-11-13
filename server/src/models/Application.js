@@ -48,25 +48,26 @@ const roundSchema = new mongoose.Schema(
 
 const applicationSchema = new mongoose.Schema(
   {
-    studentId: { type: ObjectId, ref: 'User', required: true },
-    driveId: { type: ObjectId, ref: 'Drive', required: true },
-    targetIndex: { type: Number, required: true, min: 0 },
+    studentId: { type: ObjectId, ref: 'User', required: true, immutable: true },
+    driveId: { type: ObjectId, ref: 'Drive', required: true, immutable: true },
+    targetIndex: { type: Number, required: true, min: 0, immutable: true },
     status: { type: String, required: true, enum: APPLICATION_STATUSES, default: 'Applied' },
     statusHistory: { type: [statusHistorySchema], default: [] },
     eligibilityResult: { type: eligibilityResultSchema, required: true },
-    profileSnapshot: { type: mongoose.Schema.Types.Mixed, required: true },
+    profileSnapshot: { type: mongoose.Schema.Types.Mixed, required: true, immutable: true },
     review: {
       type: reviewSchema,
       required: true,
       default: () => ({ status: 'NotRequired' }),
     },
     rounds: [roundSchema],
-    appliedAt: { type: Date, required: true, default: Date.now },
+    appliedAt: { type: Date, required: true, default: Date.now, immutable: true },
   },
   { timestamps: true }
 );
 
 applicationSchema.index({ studentId: 1, driveId: 1 }, { unique: true });
 applicationSchema.index({ driveId: 1, status: 1 });
+applicationSchema.index({ 'review.status': 1, appliedAt: -1 });
 
 module.exports = mongoose.model('Application', applicationSchema);

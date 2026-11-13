@@ -8,10 +8,12 @@ const {
   createDriveSchema,
   updateDriveSchema,
   emptyBodySchema,
+  applyBodySchema,
   reopenDriveSchema,
   unlockCriteriaSchema,
 } = require('./driveSchemas');
 const drives = require('../controllers/driveController');
+const applications = require('../controllers/applicationController');
 
 const router = express.Router();
 
@@ -54,5 +56,21 @@ for (const [action, body, handler] of lifecycleRoutes) {
     handler
   );
 }
+
+// Visibility (D87, D117) is checked in the service through driveAccess.
+router.get(
+  '/:id/eligibility',
+  authenticate,
+  requireRole('student'),
+  validate({ params: idParamsSchema }),
+  applications.previewEligibility
+);
+router.post(
+  '/:id/apply',
+  authenticate,
+  requireRole('student'),
+  validate({ params: idParamsSchema, body: applyBodySchema }),
+  applications.apply
+);
 
 module.exports = router;

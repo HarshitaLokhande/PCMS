@@ -8,6 +8,7 @@ const userRoutes = require('./userRoutes');
 const studentRoutes = require('./studentRoutes');
 const companyRoutes = require('./companyRoutes');
 const driveRoutes = require('./driveRoutes');
+const applicationRoutes = require('./applicationRoutes');
 
 const router = express.Router();
 
@@ -20,5 +21,6 @@ router.use('/sessions', sessionRoutes);
 router.use('/policy', policyRoutes);
 router.use('/companies', companyRoutes);
 router.use('/drives', driveRoutes);
+router.use('/applications', applicationRoutes);
 
 module.exports = router;

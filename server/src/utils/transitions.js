@@ -12,9 +12,19 @@ const DRIVE_TRANSITIONS = freezeMap({
   Completed: [],
 });
 
+const APPLICATION_TRANSITIONS = freezeMap({
+  Applied: ['Shortlisted', 'Rejected', 'Withdrawn', 'NoShow'],
+  Shortlisted: ['InRound', 'Selected', 'Rejected', 'Withdrawn', 'NoShow'],
+  InRound: ['Selected', 'Rejected', 'Withdrawn', 'NoShow'],
+  Selected: [],
+  Rejected: [],
+  Withdrawn: [],
+  NoShow: [],
+});
+
 function assertTransition(map, from, to, label = 'record') {
   const allowed = Object.hasOwn(map, from) ? map[from] : [];
   if (!allowed.includes(to)) throw conflict(`A ${label} cannot move from ${from} to ${to}`);
 }
 
-module.exports = { DRIVE_TRANSITIONS, assertTransition };
+module.exports = { DRIVE_TRANSITIONS, APPLICATION_TRANSITIONS, assertTransition };
