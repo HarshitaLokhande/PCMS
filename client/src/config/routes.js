@@ -2,7 +2,7 @@ import { matchPath } from 'react-router-dom'
 import { ROLES } from '../utils/roles.js'
 
 // Single source of truth for app routes and the sidebar (D45). Sidebar order follows this list.
-// inSidebar: false keeps a guarded route out of the sidebar (D71).
+// inSidebar: false keeps a guarded route out of the sidebar (D71); sidebarRoles limits the sidebar link to those roles.
 // Hiding a link is only a convenience: the server checks every request.
 const LATER = 'a later day (the API is ready)'
 
@@ -43,7 +43,14 @@ export const routes = [
   { path: '/debarments', title: 'Debarments', roles: ['admin', 'po'], builtOn: 'Day 6' },
   { path: '/queue', title: 'Queue', roles: ['admin', 'po', 'coordinator', 'volunteer'], builtOn: 'Day 7' },
   { path: '/interview-status', title: 'Interview status', roles: ['student'], builtOn: 'Day 8' },
-  { path: '/notifications', title: 'Notifications', roles: ['student'], builtOn: 'Day 5' },
+  // D130: every role has the page (staff reach it from the bell); only students see it in the sidebar.
+  {
+    path: '/notifications',
+    title: 'Notifications',
+    roles: ROLES,
+    builtOn: 'Day 5',
+    sidebarRoles: ['student'],
+  },
   { path: '/resume', title: 'Resume', roles: ['student'], builtOn: 'Day 10' },
   { path: '/experiences', title: 'Experiences', roles: ['admin', 'po', 'student'], builtOn: 'Day 10' },
   { path: '/training', title: 'Training', roles: ['admin', 'training', 'student'], builtOn: 'Day 10' },
@@ -70,5 +77,10 @@ export function canAccess(route, role) {
 }
 
 export function sidebarRoutes(role) {
-  return routes.filter((route) => route.inSidebar !== false && canAccess(route, role))
+  return routes.filter(
+    (route) =>
+      route.inSidebar !== false &&
+      canAccess(route, role) &&
+      (!route.sidebarRoles || route.sidebarRoles.includes(role))
+  )
 }

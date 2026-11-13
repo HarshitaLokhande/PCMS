@@ -4,6 +4,7 @@ import ProtectedRoute from './components/ProtectedRoute.jsx'
 import AppLayout from './components/layout/AppLayout.jsx'
 import { CHANGE_PASSWORD_PATH, routes } from './config/routes.js'
 import { AuthProvider } from './context/AuthContext.jsx'
+import ApplicationsPage from './pages/ApplicationsPage.jsx'
 import ChangePasswordPage from './pages/ChangePasswordPage.jsx'
 import CompaniesPage from './pages/CompaniesPage.jsx'
 import ComponentsPage from './pages/ComponentsPage.jsx'
@@ -16,6 +17,7 @@ import ForbiddenPage from './pages/ForbiddenPage.jsx'
 import ImportStudentsPage from './pages/ImportStudentsPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
+import NotificationsPage from './pages/NotificationsPage.jsx'
 import PlaceholderPage from './pages/PlaceholderPage.jsx'
 import ProfilePage from './pages/ProfilePage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
@@ -32,6 +34,8 @@ const BUILT_PAGES = {
   '/drives/new': DriveFormPage,
   '/drives/:id': DriveDetailPage,
   '/drives/:id/edit': DriveFormPage,
+  '/applications': ApplicationsPage,
+  '/notifications': NotificationsPage,
   [CHANGE_PASSWORD_PATH]: ChangePasswordPage,
 }
 

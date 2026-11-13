@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ApiError, errorMessage } from '../api/client.js'
+import { getEligibility } from '../api/applications.js'
 import { getDrive } from '../api/drives.js'
 import { listProgrammes } from '../api/org.js'
 import { listPolicy } from '../api/policy.js'
 import DriveActions from '../components/drives/DriveActions.jsx'
+import EligibilityCard from '../components/drives/EligibilityCard.jsx'
 import WhatsAppDialog from '../components/drives/WhatsAppDialog.jsx'
 import { Alert, Badge, Button, ButtonLink, Card, LoadingState, PageHeader, Table } from '../components/ui'
 import { useAuth } from '../hooks/useAuth.js'
@@ -89,6 +91,7 @@ export default function DriveDetailPage() {
   const navigate = useNavigate()
   const [notice] = useState(() => (typeof location.state?.notice === 'string' ? location.state.notice : ''))
   const isStaff = STAFF_ROLES.includes(user.role)
+  const isStudent = user.role === 'student'
   const readsPolicy = POLICY_ROLES.includes(user.role)
   const [reloadKey, setReloadKey] = useState(0)
   const [result, setResult] = useState({ key: null, drive: null, error: null })
@@ -97,8 +100,11 @@ export default function DriveDetailPage() {
   const [actionNotice, setActionNotice] = useState('')
   const [refreshNote, setRefreshNote] = useState({ key: null, text: '' })
   const [whatsAppOpen, setWhatsAppOpen] = useState(false)
+  const [eligibilityReloadKey, setEligibilityReloadKey] = useState(0)
+  const [eligibilityLoad, setEligibilityLoad] = useState({ key: null, value: null, error: null })
 
   const requestKey = `${id}|${reloadKey}`
+  const eligibilityKey = `${requestKey}|${eligibilityReloadKey}`
 
   // The notice from the drive form shows once; a reload or going back does not bring it again.
   useEffect(() => {
@@ -115,6 +121,19 @@ export default function DriveDetailPage() {
       })
     return () => controller.abort()
   }, [id, requestKey])
+
+  // D119, D128: a student's eligibility loads at the same time as the drive.
+  useEffect(() => {
+    if (!isStudent) return undefined
+    const controller = new AbortController()
+    getEligibility(id, { signal: controller.signal })
+      .then((value) => setEligibilityLoad({ key: eligibilityKey, value, error: null }))
+      .catch((error) => {
+        if (controller.signal.aborted || error?.name === 'AbortError') return
+        setEligibilityLoad({ key: eligibilityKey, value: null, error })
+      })
+    return () => controller.abort()
+  }, [id, isStudent, eligibilityKey])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -283,7 +302,6 @@ export default function DriveDetailPage() {
       <div className="flex flex-col gap-4">
         {(actionNotice || notice) && <Alert tone="success">{actionNotice || notice}</Alert>}
         {refreshNote.key === requestKey && <Alert tone="warning">{refreshNote.text}</Alert>}
-        {!isStaff && <Alert tone="info">Applications for this drive will be available here soon.</Alert>}
 
         {canManageDrive(user, drive) && (
           <DriveActions
@@ -318,6 +336,18 @@ export default function DriveDetailPage() {
             </dl>
           </Card>
         </div>
+
+        {isStudent && (
+          <EligibilityCard
+            key={id}
+            companyName={companyName}
+            dates={dates}
+            eligibility={eligibilityLoad.value}
+            loading={eligibilityLoad.key !== eligibilityKey}
+            error={eligibilityLoad.error}
+            onReload={() => setEligibilityReloadKey((key) => key + 1)}
+          />
+        )}
 
         <Card title="Instructions">
           <Instructions instructions={drive.instructions} />

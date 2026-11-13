@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { CHANGE_PASSWORD_PATH } from '../../config/routes.js'
 import { roleLabel } from '../../utils/roles.js'
 import { Badge, Button, ButtonLink } from '../ui'
+import NotificationBell from './NotificationBell.jsx'
 
 export const DRAWER_ID = 'app-drawer'
 
@@ -33,6 +34,9 @@ export default function TopBar({ user, menuOpen, onMenuClick, menuButtonRef, onL
             {user.name}
           </span>
           <Badge tone="blue">{roleLabel(user.role)}</Badge>
+          <div className="ml-auto shrink-0 md:ml-0">
+            <NotificationBell role={user.role} />
+          </div>
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-1 md:ml-0">
           <ButtonLink to={CHANGE_PASSWORD_PATH} variant="ghost" size="sm">
