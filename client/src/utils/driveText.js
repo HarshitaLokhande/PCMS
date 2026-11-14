@@ -14,6 +14,11 @@ export function formatPackage(packageLpa) {
   return hasValue(packageLpa) ? `${packageLpa} LPA` : '-'
 }
 
+// '1 active backlog', '0 active backlogs', '2 active backlogs'
+export function activeBacklogsText(count) {
+  return `${count} active ${Number(count) === 1 ? 'backlog' : 'backlogs'}`
+}
+
 // Short criteria parts for the student's drive cards (D102).
 export function criteriaParts(target) {
   const parts = []
@@ -22,7 +27,7 @@ export function criteriaParts(target) {
   if (hasValue(target?.minTwelfth)) parts.push(`12th at least ${target.minTwelfth}%`)
   parts.push(
     hasValue(target?.maxActiveBacklogs)
-      ? `Up to ${target.maxActiveBacklogs} active backlogs`
+      ? `Up to ${activeBacklogsText(target.maxActiveBacklogs)}`
       : 'Default backlog limit applies'
   )
   return parts
@@ -37,7 +42,7 @@ function targetLine(target, programmeLabel) {
   if (hasValue(target.minTwelfth)) parts.push(`12th at least ${target.minTwelfth}%`)
   parts.push(
     hasValue(target.maxActiveBacklogs)
-      ? `up to ${target.maxActiveBacklogs} active backlogs`
+      ? `up to ${activeBacklogsText(target.maxActiveBacklogs)}`
       : 'default backlog limit'
   )
   return `- ${head}: ${parts.join(', ')}`

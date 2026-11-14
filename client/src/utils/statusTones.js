@@ -83,6 +83,11 @@ export function reviewStatusTone(status) {
   return REVIEW_STATUSES[status]?.tone ?? 'grey'
 }
 
+// Verified flag of a profile snapshot on staff lists (D133).
+export function verifiedTone(verified) {
+  return verified === true ? 'green' : 'amber'
+}
+
 // D130: application_received and result notifications are green or amber, decided from their plain text.
 const AMBER_WORDS = {
   application_received: /held for review/i,

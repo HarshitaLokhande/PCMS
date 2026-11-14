@@ -8,10 +8,14 @@ import { formatDateTime } from '../../utils/dates.js'
 const HELD_NOTE =
   'Your profile is not verified yet. Your application will be held until a placement officer reviews it.'
 
-function registrationText(state, dates = {}) {
-  if (state === 'NotOpenYet') return `Registration opens ${formatDateTime(dates.registrationOpensAt)}.`
-  if (state === 'Open') return `Registration closes ${formatDateTime(dates.registrationClosesAt)}.`
-  return `Registration closed ${formatDateTime(dates.registrationClosesAt)}.`
+// D132: while registration has not opened, the opening time comes first and the closing time second.
+function registrationLines(state, dates = {}) {
+  const closes = formatDateTime(dates.registrationClosesAt)
+  if (state === 'NotOpenYet') {
+    return [`Registration opens ${formatDateTime(dates.registrationOpensAt)}.`, `Register by ${closes}.`]
+  }
+  if (state === 'Open') return [`Registration closes ${closes}.`]
+  return [`Registration closed ${closes}.`]
 }
 
 // The server's message plus any reasons in details (NOT_ELIGIBLE sends { code, message } for each reason).
@@ -98,7 +102,11 @@ export default function EligibilityCard({ companyName, dates, eligibility, loadi
           </div>
         )}
 
-        <p className="text-base text-gray-900">{registrationText(eligibility.registrationState, dates)}</p>
+        <div className="flex flex-col gap-1 text-base text-gray-900">
+          {registrationLines(eligibility.registrationState, dates).map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
 
         {application && (
           <div className="flex flex-col gap-3 rounded-md border border-gray-200 p-3">

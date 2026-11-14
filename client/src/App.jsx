@@ -21,6 +21,7 @@ import NotificationsPage from './pages/NotificationsPage.jsx'
 import PlaceholderPage from './pages/PlaceholderPage.jsx'
 import ProfilePage from './pages/ProfilePage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
+import ReviewsPage from './pages/ReviewsPage.jsx'
 import StudentsPage from './pages/StudentsPage.jsx'
 
 const BUILT_PAGES = {
@@ -35,6 +36,7 @@ const BUILT_PAGES = {
   '/drives/:id': DriveDetailPage,
   '/drives/:id/edit': DriveFormPage,
   '/applications': ApplicationsPage,
+  '/reviews': ReviewsPage,
   '/notifications': NotificationsPage,
   [CHANGE_PASSWORD_PATH]: ChangePasswordPage,
 }

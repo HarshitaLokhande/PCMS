@@ -236,9 +236,12 @@ function StudentDriveCard({ drive }) {
           <dd className="text-gray-900">{formatPackage(drive.packageLpa)}</dd>
         </div>
       </dl>
-      <p className="mt-3 text-sm font-medium text-gray-900">
-        Register by {formatDateTime(drive.dates?.registrationClosesAt)}
-      </p>
+      <div className="mt-3 flex flex-col gap-1 text-sm font-medium text-gray-900">
+        {drive.registrationState === 'NotOpenYet' && (
+          <p>Registration opens {formatDateTime(drive.dates?.registrationOpensAt)}</p>
+        )}
+        <p>Register by {formatDateTime(drive.dates?.registrationClosesAt)}</p>
+      </div>
       {targets.length > 0 && (
         <ul aria-label="Criteria" className="mt-3 flex flex-col gap-1">
           {targets.map((target) => (

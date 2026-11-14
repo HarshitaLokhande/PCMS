@@ -6,6 +6,7 @@ import {
   eligibilityStatusTone,
   reviewStatusLabel,
   reviewStatusTone,
+  verifiedTone,
 } from '../../utils/statusTones.js'
 
 export function ApplicationStatusBadge({ status }) {
@@ -22,4 +23,12 @@ export function ReviewBadge({ status, applicationStatus }) {
 
 export function EligibilityBadge({ status }) {
   return <Badge tone={eligibilityStatusTone(status)}>{eligibilityStatusLabel(status)}</Badge>
+}
+
+// The verified flag stored in the application's profile snapshot. long adds the word "Profile".
+export function SnapshotVerifiedBadge({ verified, long = false }) {
+  const label = verified === true ? 'Verified' : 'Not verified'
+  return (
+    <Badge tone={verifiedTone(verified)}>{long ? `Profile ${label.toLowerCase()}` : label}</Badge>
+  )
 }

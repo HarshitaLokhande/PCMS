@@ -29,3 +29,25 @@ export async function withdrawApplication(id, { note } = {}, options) {
   const { data } = await api.post(`${applicationPath(id)}/withdraw`, text ? { note: text } : {}, options)
   return data.application
 }
+
+// D122, D124: held applications (Applied with review Pending), newest first. params: { page, limit }.
+// Returns { items, meta }; each item has { id, studentId, driveId, targetIndex, status, review, eligibilityResult,
+// appliedAt, snapshot, drive: { companyName, roleTitle, ... } }.
+export async function listReviews(params, options) {
+  const { data, meta } = await api.get(`/applications/reviews${queryString(params)}`, options)
+  return { items: data ?? [], meta }
+}
+
+// D122: decision is 'approve' or 'reject'; the reason (5 to 500 characters) is trimmed. Returns the application.
+export async function resolveReview(id, { decision, reason }, options) {
+  const text = typeof reason === 'string' ? reason.trim() : ''
+  const { data } = await api.post(`${applicationPath(id)}/review`, { decision, reason: text }, options)
+  return data.application
+}
+
+// D123: params: { page, limit, status, review, verified } with review one of pending, approved, rejected,
+// notRequired and verified 'true' or 'false'. Returns { items, meta } like listReviews, without drive.
+export async function listDriveApplicants(driveId, params, options) {
+  const { data, meta } = await api.get(`${drivePath(driveId)}/applicants${queryString(params)}`, options)
+  return { items: data ?? [], meta }
+}
