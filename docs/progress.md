@@ -95,3 +95,15 @@ Decisions D98 to D110 in decisions.md.
 Known gaps: students cannot apply yet (Day 5); no notifications yet (Day 5); coordinators see no drives until
 assignment routes exist (Day 7); ProfileForm still has its own tag input (polish).
 Next: Day 5 (rules engine, applications, notifications).
+
+## Day 5 (rules engine, applications, notifications): DONE
+Pure rules engine (ENG-3 order, all reasons collected, NotEligible wins over RequiresReview, dream
+exception, one-offer and internship blocking, policy-driven); evaluation service with bulk loading; eligibility
+preview; apply with immutable profile snapshot, status history and audit; held applications (Requires Review)
+with PO approve/reject and reason; withdraw (before InProgress); applicants list scoped by role; notifications
+(service, API, triggers on publish, apply, review, unlock, reopen); student screens (eligibility card, apply,
+my applications, bell, notifications page); staff screens (review cases, applicants table).
+Tests: 30 suites, 1087 server tests passing. Decisions D111 to D134 in decisions.md.
+Known gaps: withdrawing after InProgress and debarment proposals (Day 6); shortlist and result recording, offers
+(Day 6); coordinator assignments and queue (Day 7); emails (Day 9); live demo of Day 5 not yet run.
+Next: Day 6 (offers, debarment, fallback, results).
