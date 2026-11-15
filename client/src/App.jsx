@@ -23,6 +23,7 @@ import OffersPage from './pages/OffersPage.jsx'
 import PlaceholderPage from './pages/PlaceholderPage.jsx'
 import ProfilePage from './pages/ProfilePage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
+import ResultsPage from './pages/ResultsPage.jsx'
 import ReviewsPage from './pages/ReviewsPage.jsx'
 import StudentsPage from './pages/StudentsPage.jsx'
 
@@ -39,6 +40,7 @@ const BUILT_PAGES = {
   '/drives/:id/edit': DriveFormPage,
   '/applications': ApplicationsPage,
   '/offers': OffersPage,
+  '/results': ResultsPage,
   '/reviews': ReviewsPage,
   '/debarments': DebarmentsPage,
   '/notifications': NotificationsPage,
