@@ -107,3 +107,21 @@ Tests: 30 suites, 1087 server tests passing. Decisions D111 to D134 in decisions
 Known gaps: withdrawing after InProgress and debarment proposals (Day 6); shortlist and result recording, offers
 (Day 6); coordinator assignments and queue (Day 7); emails (Day 9); live demo of Day 5 not yet run.
 Next: Day 6 (offers, debarment, fallback, results).
+
+## Day 6 (results, offers, fallback, debarment): DONE
+Server: shortlist, move to round and reject (first shortlist moves the drive to InProgress); select creates the offer
+(fulltime, internship or ppo, with a compensating revert); offer status route (letter, accept, decline, cancel by company,
+atomic, audited); student accept and decline; several offers with one choice deadline, choose, and the earliest-joining-date
+fallback (one function, used by a 5-minute job and by every offer read or write); staff override of a fallback decision
+(the only exception to the offer map); offer reads for the student and per drive; debarments (propose, PO confirm or waive
+with a reason, student's own list, counting inside the one registration-close path, Expired at zero); withdraw after the
+process started proposes a debarment; round attendance with no-show (NoShow terminal, debarment proposed); CSV import of
+shortlists and results; notifications for all of these.
+Screens: staff result actions and import on the drive applicants table; student offers page with choice; staff offers
+section on the drive page; debarment page for admin and PO; debarments card for the student.
+Tests: 38 server suites, 1304 tests, all passing. Client build and lint pass. Decisions D135 to D185 in decisions.md.
+Known gaps: coordinator and volunteer assignment routes (Day 7), so coordinators cannot yet use these screens in the demo;
+emails (Day 9); no seeded offers; the offer-choice deadline reminder is only sent when the deadline is set; a rare double
+choose can leave no final offer (D159); counting of a drive is not retried if it failed (D165); Excel import; the Day 5 and
+Day 6 live demo runs (do them before the viva).
+Next: Day 7 (assignments, interview rounds, panels, queue over REST, volunteer queue screen).
