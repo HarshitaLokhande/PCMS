@@ -1,0 +1,41 @@
+const express = require('express');
+const validate = require('../middleware/validate');
+const authenticate = require('../middleware/authenticate');
+const requireRole = require('../middleware/requireRole');
+const {
+  idParamsSchema,
+  changeStatusBodySchema,
+  acceptBodySchema,
+  declineBodySchema,
+} = require('./offerSchemas');
+const offers = require('../controllers/offerController');
+
+const router = express.Router();
+
+// D140: staff offer status. Scope and self-mutation are checked in the service (D136, D28).
+router.put(
+  '/:id/status',
+  authenticate,
+  requireRole('admin', 'po', 'coordinator'),
+  validate({ params: idParamsSchema, body: changeStatusBodySchema }),
+  offers.changeStatus
+);
+
+// D28: student accept / decline are dedicated routes and are not blocked by the self-mutation guard.
+router.post(
+  '/:id/accept',
+  authenticate,
+  requireRole('student'),
+  validate({ params: idParamsSchema, body: acceptBodySchema }),
+  offers.accept
+);
+
+router.post(
+  '/:id/decline',
+  authenticate,
+  requireRole('student'),
+  validate({ params: idParamsSchema, body: declineBodySchema }),
+  offers.decline
+);
+
+module.exports = router;

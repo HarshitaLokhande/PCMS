@@ -246,10 +246,10 @@ async function notifyReviewDecision(application, drive, { decision, reason }) {
   });
 }
 
-// D149: Shortlisted → shortlist; Rejected → result; InRound sends none.
+// D149: Shortlisted → shortlist; Rejected / Selected → result; InRound sends none.
 async function notifyApplicationResult(application, drive, status) {
   if (status === 'InRound') return 0;
-  if (status !== 'Shortlisted' && status !== 'Rejected') return 0;
+  if (status !== 'Shortlisted' && status !== 'Rejected' && status !== 'Selected') return 0;
   const companyName = await companyNameOf(drive);
   const roleTitle = drive.roleTitle || 'a role';
   if (status === 'Shortlisted') {
@@ -259,10 +259,38 @@ async function notifyApplicationResult(application, drive, status) {
       data: { driveId: drive._id, applicationId: application._id },
     });
   }
+  if (status === 'Selected') {
+    return notify([String(application.studentId)], {
+      type: 'result',
+      message: fitMessage(`You were selected for ${companyName}, ${roleTitle}`),
+      data: { driveId: drive._id, applicationId: application._id },
+    });
+  }
   return notify([String(application.studentId)], {
     type: 'result',
     message: fitMessage(`Your application to ${companyName} for ${roleTitle} was rejected`),
     data: { driveId: drive._id, applicationId: application._id },
+  });
+}
+
+const OFFER_STATUS_MESSAGES = Object.freeze({
+  OfferLetterReceived: (companyName, role) => `Offer letter received for ${companyName}, ${role}`,
+  Accepted: (companyName, role) => `Your offer from ${companyName} for ${role} was marked Accepted`,
+  Declined: (companyName, role) => `Your offer from ${companyName} for ${role} was declined`,
+  CancelledByCompany: (companyName, role) =>
+    `Your offer from ${companyName} for ${role} was cancelled by the company`,
+});
+
+// D149: OfferLetterReceived (and other staff offer changes) → result. Failures never fail the action (D125).
+async function notifyOfferStatus(offer, drive, status) {
+  const build = OFFER_STATUS_MESSAGES[status];
+  if (!build) return 0;
+  const companyName = await companyNameOf(drive);
+  const role = offer.role || drive.roleTitle || 'a role';
+  return notify([String(offer.studentId)], {
+    type: 'result',
+    message: fitMessage(build(companyName, role)),
+    data: { driveId: drive._id, offerId: offer._id, applicationId: offer.applicationId },
   });
 }
 
@@ -281,4 +309,5 @@ module.exports = {
   notifyApplicationReceived,
   notifyReviewDecision,
   notifyApplicationResult,
+  notifyOfferStatus,
 };

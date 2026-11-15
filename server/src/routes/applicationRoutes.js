@@ -11,7 +11,9 @@ const {
   reviewsQuerySchema,
   changeStatusBodySchema,
 } = require('./applicationSchemas');
+const { selectBodySchema } = require('./offerSchemas');
 const applications = require('../controllers/applicationController');
+const offers = require('../controllers/offerController');
 const { studentIdOf } = require('../services/applicationService');
 
 const router = express.Router();
@@ -60,6 +62,15 @@ router.patch(
   requireRole('admin', 'po', 'coordinator'),
   validate({ params: idParamsSchema, body: changeStatusBodySchema }),
   applications.changeStatus
+);
+
+// D139: select creates the offer. Scope and self-mutation are checked in the service.
+router.post(
+  '/:id/select',
+  authenticate,
+  requireRole('admin', 'po', 'coordinator'),
+  validate({ params: idParamsSchema, body: selectBodySchema }),
+  offers.select
 );
 
 module.exports = router;
