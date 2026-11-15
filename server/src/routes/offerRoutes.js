@@ -8,6 +8,7 @@ const {
   acceptBodySchema,
   declineBodySchema,
   chooseBodySchema,
+  overrideBodySchema,
 } = require('./offerSchemas');
 const offers = require('../controllers/offerController');
 
@@ -20,6 +21,15 @@ router.post(
   requireRole('student'),
   validate({ body: chooseBodySchema }),
   offers.choose
+);
+
+// D161: override after fallback. Scope and self-mutation are checked in the service (D136, D28).
+router.post(
+  '/:id/override',
+  authenticate,
+  requireRole('admin', 'po', 'coordinator'),
+  validate({ params: idParamsSchema, body: overrideBodySchema }),
+  offers.override
 );
 
 // D140: staff offer status. Scope and self-mutation are checked in the service (D136, D28).

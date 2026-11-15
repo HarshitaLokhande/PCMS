@@ -2,6 +2,7 @@ const asyncHandler = require('../utils/asyncHandler');
 const { ok } = require('../utils/response');
 const offerService = require('../services/offerService');
 const offerChoiceService = require('../services/offerChoiceService');
+const offerOverrideService = require('../services/offerOverrideService');
 
 const select = asyncHandler(async (req, res) => {
   const result = await offerService.select({
@@ -52,6 +53,16 @@ const choose = asyncHandler(async (req, res) => {
   return ok(res, result);
 });
 
+const override = asyncHandler(async (req, res) => {
+  const result = await offerOverrideService.override({
+    user: req.user,
+    offerId: req.validated.params.id,
+    reason: req.validated.body.reason,
+    now: new Date(),
+  });
+  return ok(res, result);
+});
+
 const listStudentOffers = asyncHandler(async (req, res) => {
   const result = await offerChoiceService.listStudentOffers({
     user: req.user,
@@ -76,6 +87,7 @@ module.exports = {
   accept,
   decline,
   choose,
+  override,
   listStudentOffers,
   listDriveOffers,
 };

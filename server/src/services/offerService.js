@@ -317,4 +317,4 @@ async function decline({ user, offerId, body, now = new Date() }) {
   });
 }
 
-module.exports = { select, changeStatus, accept, decline };
+module.exports = { select, changeStatus, accept, decline, loadOfferForStaff };

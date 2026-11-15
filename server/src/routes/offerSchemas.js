@@ -53,6 +53,11 @@ const chooseBodySchema = z.strictObject({
   offerId: objectIdSchema,
 });
 
+// D161: override reason required, 5 to 500 characters.
+const overrideBodySchema = z.strictObject({
+  reason: z.string().trim().min(5).max(500),
+});
+
 module.exports = {
   idParamsSchema,
   selectBodySchema,
@@ -60,4 +65,5 @@ module.exports = {
   acceptBodySchema,
   declineBodySchema,
   chooseBodySchema,
+  overrideBodySchema,
 };
