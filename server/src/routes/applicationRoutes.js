@@ -10,6 +10,7 @@ const {
   reviewBodySchema,
   reviewsQuerySchema,
   changeStatusBodySchema,
+  roundBodySchema,
 } = require('./applicationSchemas');
 const { selectBodySchema } = require('./offerSchemas');
 const applications = require('../controllers/applicationController');
@@ -62,6 +63,15 @@ router.patch(
   requireRole('admin', 'po', 'coordinator'),
   validate({ params: idParamsSchema, body: changeStatusBodySchema }),
   applications.changeStatus
+);
+
+// D148, D168, D170: round attendance and results. Scope and self-mutation are checked in the service.
+router.post(
+  '/:id/rounds',
+  authenticate,
+  requireRole('admin', 'po', 'coordinator'),
+  validate({ params: idParamsSchema, body: roundBodySchema }),
+  applications.recordRound
 );
 
 // D139: select creates the offer. Scope and self-mutation are checked in the service.

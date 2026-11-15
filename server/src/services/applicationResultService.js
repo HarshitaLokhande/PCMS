@@ -15,7 +15,7 @@ const UPDATE_OPTIONS = { returnDocument: 'after', runValidators: true };
 const CHANGED_MEANWHILE = 'The application changed in the meantime. Reload it and try again.';
 const HELD = 'A held application cannot be changed until the review is decided';
 const STAFF_LIST_PROJECTION =
-  'studentId driveId targetIndex status review eligibilityResult appliedAt profileSnapshot.name profileSnapshot.email profileSnapshot.enrollmentNo profileSnapshot.programmeId profileSnapshot.batch profileSnapshot.cgpa profileSnapshot.tenthPercent profileSnapshot.twelfthPercent profileSnapshot.activeBacklogs profileSnapshot.verified profileSnapshot.departmentId profileSnapshot.categoryId';
+  'studentId driveId targetIndex status review eligibilityResult appliedAt rounds profileSnapshot.name profileSnapshot.email profileSnapshot.enrollmentNo profileSnapshot.programmeId profileSnapshot.batch profileSnapshot.cgpa profileSnapshot.tenthPercent profileSnapshot.twelfthPercent profileSnapshot.activeBacklogs profileSnapshot.verified profileSnapshot.departmentId profileSnapshot.categoryId';
 
 const isCoordinator = (user) => user && user.role === 'coordinator';
 
@@ -113,4 +113,4 @@ async function changeStatus({ user, applicationId, status, note, now = new Date(
   return toStaffListItem(updated);
 }
 
-module.exports = { changeStatus, RESULT_STATUSES };
+module.exports = { changeStatus, startProcessIfNeeded, RESULT_STATUSES };

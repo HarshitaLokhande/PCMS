@@ -2,6 +2,7 @@ const asyncHandler = require('../utils/asyncHandler');
 const { ok } = require('../utils/response');
 const driveService = require('../services/driveService');
 const lifecycle = require('../services/driveLifecycleService');
+const resultImportService = require('../services/resultImportService');
 
 const listDrives = asyncHandler(async (req, res) => {
   const { items, meta } = await driveService.listDrives(req.validated.query, req.user);
@@ -53,6 +54,17 @@ const completeDrive = asyncHandler(async (req, res) => {
   return ok(res, { drive });
 });
 
+// D172: 207 when any row failed, even if no row was valid (same as student import / D54).
+const importResults = asyncHandler(async (req, res) => {
+  const report = await resultImportService.importResults({
+    user: req.user,
+    driveId: req.validated.params.id,
+    file: req.file,
+    now: new Date(),
+  });
+  return ok(res, report, report.failed > 0 ? 207 : 200);
+});
+
 module.exports = {
   listDrives,
   getDrive,
@@ -64,4 +76,5 @@ module.exports = {
   unlockCriteria,
   lockCriteria,
   completeDrive,
+  importResults,
 };

@@ -2,6 +2,7 @@ const express = require('express');
 const validate = require('../middleware/validate');
 const authenticate = require('../middleware/authenticate');
 const requireRole = require('../middleware/requireRole');
+const { csvUpload } = require('../middleware/csvUpload');
 const {
   idParamsSchema,
   listDrivesQuerySchema,
@@ -91,6 +92,17 @@ router.get(
   requireRole('admin', 'po', 'coordinator'),
   validate({ params: idParamsSchema }),
   offers.listDriveOffers
+);
+
+// D172: CSV result import. Assignment and drive visibility are checked in the service
+// (requireAssignment does not fit drive routes: PO uses hiddenDriveError there, not isPoInDriveScope).
+router.post(
+  '/:id/results/import',
+  authenticate,
+  requireRole('admin', 'po', 'coordinator'),
+  validate({ params: idParamsSchema }),
+  csvUpload,
+  drives.importResults
 );
 
 module.exports = router;

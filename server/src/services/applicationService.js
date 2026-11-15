@@ -14,17 +14,18 @@ const { closeIfExpired } = require('./driveLifecycleService');
 const { evaluateForStudents, idKey } = require('./evaluationService');
 const { applicationScopeFor } = require('./studentScopeService');
 const notificationService = require('./notificationService');
+const debarmentService = require('./debarmentService');
 const { STATUS } = require('./rulesEngine');
 const { AUDIT_ACTIONS } = require('../utils/auditActions');
 const { APPLICATION_TRANSITIONS, assertTransition } = require('../utils/transitions');
 const { AppError, conflict, forbidden, notFound } = require('../utils/AppError');
+const logger = require('../utils/logger');
 
 const DUPLICATE_KEY = 11000;
 const ALREADY_APPLIED = 'You have already applied to this drive';
 const CHANGED_MEANWHILE = 'The application changed in the meantime. Reload it and try again.';
-const PROCESS_STARTED_STATUSES = ['InProgress', 'Completed'];
 const PROCESS_STARTED =
-  'Withdrawing after the process has started needs a debarment decision, which is not available yet';
+  'The drive is completed, so this application can no longer be withdrawn';
 const REVIEW_ROLES = ['admin', 'po'];
 const APPLICANT_ROLES = ['admin', 'po', 'coordinator'];
 const UPDATE_OPTIONS = { returnDocument: 'after', runValidators: true };
@@ -46,7 +47,7 @@ const SNAPSHOT_SUMMARY_FIELDS = [
 ];
 const SNAPSHOT_SCOPE_FIELDS = ['departmentId', 'categoryId', 'programmeId'];
 const snapshotProjection = (fields) => fields.map((field) => `profileSnapshot.${field}`).join(' ');
-const STAFF_LIST_PROJECTION = `studentId driveId targetIndex status review eligibilityResult appliedAt ${snapshotProjection([
+const STAFF_LIST_PROJECTION = `studentId driveId targetIndex status review eligibilityResult appliedAt rounds ${snapshotProjection([
   ...new Set([...SNAPSHOT_SUMMARY_FIELDS, ...SNAPSHOT_SCOPE_FIELDS]),
 ])}`;
 
@@ -244,16 +245,16 @@ async function studentIdOf(applicationId) {
   return application ? String(application.studentId).toLowerCase() : null;
 }
 
-// D121: own application only; after the process starts a debarment proposal is needed (Day 6), so 409 until then.
+// D121 / D169: own application only; InProgress proposes a debarment (except held); Completed still refuses.
 async function withdraw(applicationId, { note } = {}, actor, now = new Date()) {
   assertStudent(actor);
-  const application = await Application.findById(applicationId).select('studentId driveId status').lean();
+  const application = await Application.findById(applicationId).select('studentId driveId status review').lean();
   if (!application) throw notFound('Application not found');
   if (!sameId(application.studentId, actor.id)) throw forbidden('You can withdraw only your own application');
   assertTransition(APPLICATION_TRANSITIONS, application.status, 'Withdrawn', 'application');
 
   const drive = await Drive.findById(application.driveId).select('status').lean();
-  if (drive && PROCESS_STARTED_STATUSES.includes(drive.status)) throw conflict(PROCESS_STARTED);
+  if (drive && drive.status === 'Completed') throw conflict(PROCESS_STARTED);
 
   const text = note ? note : undefined;
   const entry = { status: 'Withdrawn', by: actor.id, at: now, ...(text ? { note: text } : {}) };
@@ -276,6 +277,22 @@ async function withdraw(applicationId, { note } = {}, actor, now = new Date()) {
     after: { status: updated.status },
     reason: text,
   });
+
+  // D169: propose only when the drive was already InProgress and the application was not held.
+  if (drive && drive.status === 'InProgress' && (!application.review || application.review.status !== 'Pending')) {
+    try {
+      await debarmentService.proposeDebarment({
+        studentId: application.studentId,
+        driveId: application.driveId,
+        reason: 'withdrawal',
+        actorId: actor.id,
+        now,
+      });
+    } catch (err) {
+      logger.error(`proposeDebarment failed: ${(err && err.name) || 'Error'}`);
+    }
+  }
+
   return toApplicationDto(updated);
 }
 
@@ -331,6 +348,12 @@ async function resolveReview(applicationId, { decision, reason }, actor, now = n
 const snapshotSummary = (snapshot = {}) =>
   Object.fromEntries(SNAPSHOT_SUMMARY_FIELDS.map((field) => [field, snapshot[field] ?? null]));
 
+const roundItem = (round) => ({
+  name: round.name ?? null,
+  result: round.result ?? 'Pending',
+  attendance: round.attendance ?? 'NotRecorded',
+});
+
 function toStaffListItem(application) {
   return {
     id: application._id,
@@ -341,6 +364,7 @@ function toStaffListItem(application) {
     review: application.review,
     eligibilityResult: application.eligibilityResult,
     appliedAt: application.appliedAt,
+    rounds: (application.rounds || []).map(roundItem),
     snapshot: snapshotSummary(application.profileSnapshot || {}),
   };
 }

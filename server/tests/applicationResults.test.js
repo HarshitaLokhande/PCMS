@@ -39,6 +39,7 @@ const LIST_KEYS = [
   'eligibilityResult',
   'id',
   'review',
+  'rounds',
   'snapshot',
   'status',
   'studentId',

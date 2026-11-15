@@ -37,6 +37,7 @@ const LIST_KEYS = [
   'eligibilityResult',
   'id',
   'review',
+  'rounds',
   'snapshot',
   'status',
   'studentId',
@@ -281,8 +282,19 @@ describe('POST /api/applications/:id/withdraw (APP-5, D121, T-A4)', () => {
     expect(await audits(AUDIT_ACTIONS.APPLICATION_STATUS_CHANGED)).toHaveLength(0);
   });
 
-  it.each(['InProgress', 'Completed'])('a %s drive gives 409 and nothing changes', async (driveStatus) => {
-    const drive = await createDrive({ status: driveStatus });
+  it('an InProgress drive allows withdrawal (D169)', async () => {
+    const drive = await createDrive({ status: 'InProgress' });
+    const student = await createStudentUser();
+    const application = await makeApplication({ student, drive, status: 'Shortlisted' });
+
+    const res = await withdrawFrom(student, application._id);
+    expect(res.status).toBe(200);
+    expect(res.body.data.application.status).toBe('Withdrawn');
+    expect((await Application.findById(application._id).lean()).status).toBe('Withdrawn');
+  });
+
+  it('a Completed drive gives 409 and nothing changes', async () => {
+    const drive = await createDrive({ status: 'Completed' });
     const student = await createStudentUser();
     const application = await makeApplication({ student, drive, status: 'Shortlisted' });
     const before = await Application.findById(application._id).lean();
@@ -290,7 +302,7 @@ describe('POST /api/applications/:id/withdraw (APP-5, D121, T-A4)', () => {
     const res = await withdrawFrom(student, application._id);
     expect(res.status).toBe(409);
     expect(res.body.message).toBe(
-      'Withdrawing after the process has started needs a debarment decision, which is not available yet'
+      'The drive is completed, so this application can no longer be withdrawn'
     );
     expect(plain(await Application.findById(application._id).lean())).toEqual(plain(before));
     expect(await audits(AUDIT_ACTIONS.APPLICATION_STATUS_CHANGED)).toHaveLength(0);

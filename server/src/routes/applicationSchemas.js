@@ -39,6 +39,18 @@ const changeStatusBodySchema = z.strictObject({
   note: z.string().trim().min(5).max(500).optional(),
 });
 
+// D148, D170: at least one of attendance and result; name trimmed 1 to 100.
+const roundBodySchema = z
+  .strictObject({
+    name: z.string().trim().min(1).max(100),
+    attendance: z.enum(['Present', 'Absent']).optional(),
+    result: z.enum(['Pending', 'Cleared', 'Rejected']).optional(),
+    note: z.string().trim().min(5).max(500).optional(),
+  })
+  .refine((value) => value.attendance !== undefined || value.result !== undefined, {
+    error: 'Provide attendance or result',
+  });
+
 module.exports = {
   idParamsSchema,
   withdrawBodySchema,
@@ -46,4 +58,5 @@ module.exports = {
   reviewsQuerySchema,
   applicantsQuerySchema,
   changeStatusBodySchema,
+  roundBodySchema,
 };

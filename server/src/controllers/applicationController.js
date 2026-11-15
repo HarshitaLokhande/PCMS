@@ -2,6 +2,7 @@ const asyncHandler = require('../utils/asyncHandler');
 const { ok } = require('../utils/response');
 const applicationService = require('../services/applicationService');
 const applicationResultService = require('../services/applicationResultService');
+const applicationRoundService = require('../services/applicationRoundService');
 
 const previewEligibility = asyncHandler(async (req, res) => {
   const eligibility = await applicationService.previewEligibility(req.validated.params.id, req.user, new Date());
@@ -64,6 +65,16 @@ const changeStatus = asyncHandler(async (req, res) => {
   return ok(res, { application });
 });
 
+const recordRound = asyncHandler(async (req, res) => {
+  const application = await applicationRoundService.recordRound({
+    user: req.user,
+    applicationId: req.validated.params.id,
+    body: req.validated.body,
+    now: new Date(),
+  });
+  return ok(res, { application });
+});
+
 module.exports = {
   previewEligibility,
   apply,
@@ -73,4 +84,5 @@ module.exports = {
   listReviews,
   listDriveApplicants,
   changeStatus,
+  recordRound,
 };
