@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { errorMessage } from '../api/client.js'
 import { listMyApplications } from '../api/applications.js'
+import { listMyDebarments } from '../api/debarments.js'
 import ApplicationHistoryDialog from '../components/applications/ApplicationHistoryDialog.jsx'
 import {
   ApplicationStatusBadge,
   EligibilityBadge,
   ReviewBadge,
 } from '../components/applications/ApplicationBadges.jsx'
+import DebarmentStatusBadge from '../components/debarments/DebarmentStatusBadge.jsx'
 import WithdrawApplicationDialog from '../components/applications/WithdrawApplicationDialog.jsx'
 import {
   Alert,
@@ -21,6 +23,7 @@ import {
   Table,
 } from '../components/ui'
 import { formatDateTime } from '../utils/dates.js'
+import { debarmentReasonWords } from '../utils/debarmentRights.js'
 
 const TITLE = 'My applications'
 const PAGE_SIZE = 20
@@ -30,6 +33,68 @@ const companyName = (application) => application.drive?.companyName || 'Company'
 const driveName = (application) => {
   const role = application.drive?.roleTitle
   return role ? `${companyName(application)} (${role})` : companyName(application)
+}
+
+const STATUS_NOTES = {
+  Confirmed: 'You cannot apply to the drives this debarment covers',
+  Waived: 'This debarment was waived',
+  Expired: 'This debarment has ended',
+}
+
+function drivesRemainingLabel(count) {
+  if (count === 1) return '1 drive remaining'
+  return `${count} drives remaining`
+}
+
+function debarmentDriveText(debarment) {
+  const company = debarment.drive?.companyName
+  const role = debarment.drive?.roleTitle
+  if (company && role) return `${company} (${role})`
+  return company || role || null
+}
+
+function StudentDebarments({ items }) {
+  return (
+    <Card title="Debarments" className="mb-4">
+      <ul aria-label="Debarments" className="flex flex-col gap-4">
+        {items.map((debarment) => {
+          const driveText = debarmentDriveText(debarment)
+          return (
+            <li
+              key={debarment.id}
+              className="min-w-0 border-t border-gray-200 pt-4 first:border-t-0 first:pt-0"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <DebarmentStatusBadge status={debarment.status} />
+                {driveText && <p className="break-words font-medium text-gray-900">{driveText}</p>}
+              </div>
+              <p className="mt-2 text-sm text-gray-800">{STATUS_NOTES[debarment.status]}</p>
+              <dl className="mt-2 grid grid-cols-1 gap-2 text-sm">
+                <div className="min-w-0">
+                  <dt className="text-gray-600">Reason</dt>
+                  <dd className="break-words text-gray-900">{debarmentReasonWords(debarment.reason)}</dd>
+                </div>
+                {debarment.status === 'Confirmed' && debarment.drivesRemaining != null && (
+                  <div className="min-w-0">
+                    <dt className="text-gray-600">Drives remaining</dt>
+                    <dd className="text-gray-900">{drivesRemainingLabel(debarment.drivesRemaining)}</dd>
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <dt className="text-gray-600">Decision reason</dt>
+                  <dd className="break-words text-gray-900">{debarment.decisionReason || '-'}</dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="text-gray-600">Decided</dt>
+                  <dd className="text-gray-900">{formatDateTime(debarment.decidedAt)}</dd>
+                </div>
+              </dl>
+            </li>
+          )
+        })}
+      </ul>
+    </Card>
+  )
 }
 
 function DriveLink({ application }) {
@@ -104,6 +169,7 @@ export default function ApplicationsPage() {
   const [page, setPage] = useState(1)
   const [reloadKey, setReloadKey] = useState(0)
   const [result, setResult] = useState({ key: null, items: [], meta: null, error: '' })
+  const [debarments, setDebarments] = useState({ items: [], error: '', loaded: false })
   const [historyFor, setHistoryFor] = useState(null)
   const [withdrawFor, setWithdrawFor] = useState(null)
   const [notice, setNotice] = useState('')
@@ -120,6 +186,21 @@ export default function ApplicationsPage() {
       })
     return () => controller.abort()
   }, [page, requestKey])
+
+  // D183: own debarments load separately; a failure never blocks the applications list.
+  useEffect(() => {
+    const controller = new AbortController()
+    listMyDebarments({ signal: controller.signal })
+      .then((items) => {
+        if (controller.signal.aborted) return
+        setDebarments({ items, error: '', loaded: true })
+      })
+      .catch((error) => {
+        if (controller.signal.aborted || error?.name === 'AbortError') return
+        setDebarments({ items: [], error: errorMessage(error), loaded: true })
+      })
+    return () => controller.abort()
+  }, [])
 
   const loading = result.key !== requestKey
 
@@ -244,6 +325,14 @@ export default function ApplicationsPage() {
         <Alert tone="success" className="mb-4">
           {notice}
         </Alert>
+      )}
+      {debarments.error && (
+        <Alert tone="warning" className="mb-4">
+          Debarments could not be loaded. {debarments.error}
+        </Alert>
+      )}
+      {debarments.loaded && !debarments.error && debarments.items.length > 0 && (
+        <StudentDebarments items={debarments.items} />
       )}
       {body}
 

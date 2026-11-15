@@ -9,6 +9,7 @@ import ChangePasswordPage from './pages/ChangePasswordPage.jsx'
 import CompaniesPage from './pages/CompaniesPage.jsx'
 import ComponentsPage from './pages/ComponentsPage.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
+import DebarmentsPage from './pages/DebarmentsPage.jsx'
 import DeclarationPage from './pages/DeclarationPage.jsx'
 import DriveDetailPage from './pages/DriveDetailPage.jsx'
 import DriveFormPage from './pages/DriveFormPage.jsx'
@@ -39,6 +40,7 @@ const BUILT_PAGES = {
   '/applications': ApplicationsPage,
   '/offers': OffersPage,
   '/reviews': ReviewsPage,
+  '/debarments': DebarmentsPage,
   '/notifications': NotificationsPage,
   [CHANGE_PASSWORD_PATH]: ChangePasswordPage,
 }

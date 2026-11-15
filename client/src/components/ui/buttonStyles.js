@@ -7,6 +7,7 @@ const variants = {
   primary: 'bg-blue-600 text-white shadow-xs enabled:hover:bg-blue-700',
   secondary: 'border border-gray-300 bg-white text-gray-800 shadow-xs enabled:hover:bg-gray-50',
   danger: 'bg-red-600 text-white shadow-xs enabled:hover:bg-red-700 focus-visible:outline-red-600',
+  warning: 'bg-amber-500 text-white shadow-xs enabled:hover:bg-amber-600 focus-visible:outline-amber-600',
   ghost: 'bg-transparent text-blue-700 enabled:hover:bg-blue-50',
 }
 
@@ -15,6 +16,7 @@ const linkHovers = {
   primary: 'hover:bg-blue-700',
   secondary: 'hover:bg-gray-50',
   danger: 'hover:bg-red-700',
+  warning: 'hover:bg-amber-600',
   ghost: 'hover:bg-blue-50',
 }
 

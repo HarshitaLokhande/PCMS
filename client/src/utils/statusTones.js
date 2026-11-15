@@ -128,14 +128,31 @@ export function offerFinalTone() {
   return 'green'
 }
 
+// D182: debarment lifecycle statuses.
+const DEBARMENT_STATUSES = {
+  Proposed: { label: 'Proposed', tone: 'amber' },
+  Confirmed: { label: 'Confirmed', tone: 'red' },
+  Waived: { label: 'Waived', tone: 'grey' },
+  Expired: { label: 'Expired', tone: 'grey' },
+}
+
+export function debarmentStatusLabel(status) {
+  return DEBARMENT_STATUSES[status]?.label ?? (status ? String(status) : '-')
+}
+
+export function debarmentStatusTone(status) {
+  return DEBARMENT_STATUSES[status]?.tone ?? 'grey'
+}
+
 // D130 / D131: application_received and result are green or amber from their plain text.
 // D179: offer_choice_deadline and offer_fallback_applied are always amber.
+// D184: debarment_set is always amber.
 const AMBER_WORDS = {
   application_received: /held for review/i,
   result: /rejected/i,
 }
 
-const ALWAYS_AMBER = new Set(['offer_choice_deadline', 'offer_fallback_applied'])
+const ALWAYS_AMBER = new Set(['offer_choice_deadline', 'offer_fallback_applied', 'debarment_set'])
 
 export function notificationTone(notification) {
   if (ALWAYS_AMBER.has(notification?.type)) return 'amber'
