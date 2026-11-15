@@ -33,10 +33,17 @@ const applicantsQuerySchema = paginationQuerySchema.extend({
   verified: activeQueryField.optional(),
 });
 
+// D135: Shortlisted, InRound and Rejected only; note 5 to 500 when present.
+const changeStatusBodySchema = z.strictObject({
+  status: z.enum(['Shortlisted', 'InRound', 'Rejected']),
+  note: z.string().trim().min(5).max(500).optional(),
+});
+
 module.exports = {
   idParamsSchema,
   withdrawBodySchema,
   reviewBodySchema,
   reviewsQuerySchema,
   applicantsQuerySchema,
+  changeStatusBodySchema,
 };

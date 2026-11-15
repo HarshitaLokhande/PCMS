@@ -9,6 +9,7 @@ const {
   withdrawBodySchema,
   reviewBodySchema,
   reviewsQuerySchema,
+  changeStatusBodySchema,
 } = require('./applicationSchemas');
 const applications = require('../controllers/applicationController');
 const { studentIdOf } = require('../services/applicationService');
@@ -50,6 +51,15 @@ router.post(
   validate({ params: idParamsSchema, body: reviewBodySchema }),
   forbidSelfStatusChange(applicationStudentId),
   applications.resolveReview
+);
+
+// D135, D136: Shortlisted, InRound, Rejected. Scope and self-mutation are checked in the service.
+router.patch(
+  '/:id/status',
+  authenticate,
+  requireRole('admin', 'po', 'coordinator'),
+  validate({ params: idParamsSchema, body: changeStatusBodySchema }),
+  applications.changeStatus
 );
 
 module.exports = router;

@@ -1,6 +1,7 @@
 const asyncHandler = require('../utils/asyncHandler');
 const { ok } = require('../utils/response');
 const applicationService = require('../services/applicationService');
+const applicationResultService = require('../services/applicationResultService');
 
 const previewEligibility = asyncHandler(async (req, res) => {
   const eligibility = await applicationService.previewEligibility(req.validated.params.id, req.user, new Date());
@@ -52,6 +53,17 @@ const listDriveApplicants = asyncHandler(async (req, res) => {
   return ok(res, items, 200, meta);
 });
 
+const changeStatus = asyncHandler(async (req, res) => {
+  const application = await applicationResultService.changeStatus({
+    user: req.user,
+    applicationId: req.validated.params.id,
+    status: req.validated.body.status,
+    note: req.validated.body.note,
+    now: new Date(),
+  });
+  return ok(res, { application });
+});
+
 module.exports = {
   previewEligibility,
   apply,
@@ -60,4 +72,5 @@ module.exports = {
   resolveReview,
   listReviews,
   listDriveApplicants,
+  changeStatus,
 };

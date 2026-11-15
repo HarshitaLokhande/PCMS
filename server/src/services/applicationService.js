@@ -411,6 +411,7 @@ module.exports = {
   apply,
   listMyApplications,
   toApplicationDto,
+  toStaffListItem,
   studentIdOf,
   withdraw,
   resolveReview,

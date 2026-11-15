@@ -246,6 +246,26 @@ async function notifyReviewDecision(application, drive, { decision, reason }) {
   });
 }
 
+// D149: Shortlisted → shortlist; Rejected → result; InRound sends none.
+async function notifyApplicationResult(application, drive, status) {
+  if (status === 'InRound') return 0;
+  if (status !== 'Shortlisted' && status !== 'Rejected') return 0;
+  const companyName = await companyNameOf(drive);
+  const roleTitle = drive.roleTitle || 'a role';
+  if (status === 'Shortlisted') {
+    return notify([String(application.studentId)], {
+      type: 'shortlist',
+      message: fitMessage(`You were shortlisted for ${companyName}, ${roleTitle}`),
+      data: { driveId: drive._id, applicationId: application._id },
+    });
+  }
+  return notify([String(application.studentId)], {
+    type: 'result',
+    message: fitMessage(`Your application to ${companyName} for ${roleTitle} was rejected`),
+    data: { driveId: drive._id, applicationId: application._id },
+  });
+}
+
 module.exports = {
   MESSAGE_MAX,
   notify,
@@ -260,4 +280,5 @@ module.exports = {
   notifyRegistrationReopened,
   notifyApplicationReceived,
   notifyReviewDecision,
+  notifyApplicationResult,
 };
