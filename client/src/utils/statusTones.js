@@ -51,7 +51,7 @@ export function eligibilityStatusTone(status) {
 
 // D129: application statuses.
 const APPLICATION_STATUSES = {
-  Applied: { label: 'Applied', tone: 'blue' },
+  Applied: { label: 'Applied', tone: 'grey' },
   Shortlisted: { label: 'Shortlisted', tone: 'blue' },
   InRound: { label: 'In round', tone: 'blue' },
   Selected: { label: 'Selected', tone: 'green' },

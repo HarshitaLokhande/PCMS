@@ -166,6 +166,7 @@ export default function DriveDetailPage() {
 
   // D94, D109: lifecycle responses are the plain drive, so the page takes targets, registrationState and
   // hiddenTargetCount only from GET. saved (the action response) is the fallback when that reload fails.
+  // Returns false when the GET fails so callers can keep their own amber note (D110, D174).
   async function reloadDrive(saved = null) {
     const key = requestKey
     const sameDrive = (current) => current.key === key && current.drive
@@ -173,6 +174,7 @@ export default function DriveDetailPage() {
       const fresh = await getDrive(id)
       setResult((current) => (sameDrive(current) ? { ...current, drive: fresh } : current))
       setRefreshNote({ key: null, text: '' })
+      return true
     } catch {
       if (saved) {
         const { status, dates, criteriaLocked } = saved
@@ -181,6 +183,7 @@ export default function DriveDetailPage() {
         )
       }
       setRefreshNote({ key, text: REFRESH_FAILED })
+      return false
     }
   }
 
@@ -372,7 +375,13 @@ export default function DriveDetailPage() {
         </Card>
 
         {isStaff && drive.status !== 'Draft' && (
-          <DriveApplicantsCard key={id} driveId={id} programmeLabel={programmeLabel} />
+          <DriveApplicantsCard
+            key={id}
+            drive={drive}
+            programmeLabel={programmeLabel}
+            user={user}
+            onDriveReload={reloadDrive}
+          />
         )}
 
         <div>
