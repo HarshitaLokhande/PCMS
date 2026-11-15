@@ -6,9 +6,11 @@ const { getSystemUserId } = require('./systemUser');
 const { isDriveOwner, mayReopenRegistration } = require('./driveAccess');
 const { toDriveDto } = require('./driveDto');
 const notificationService = require('./notificationService');
+const debarmentService = require('./debarmentService');
 const { DRIVE_TRANSITIONS, assertTransition } = require('../utils/transitions');
 const { AUDIT_ACTIONS } = require('../utils/auditActions');
 const { badRequest, conflict, forbidden, notFound } = require('../utils/AppError');
+const logger = require('../utils/logger');
 
 const AUTO_CLOSE_REASON = 'Registration deadline passed';
 const READ_ONLY_STATUSES = ['Draft', 'Completed'];
@@ -29,6 +31,15 @@ async function moveDrive(filter, set) {
   throw conflict('The drive changed in the meantime. Reload it and try again.');
 }
 
+// D165: counting after a close that this call won; failures never undo the close.
+async function countAfterClose(drive, closedAt, now) {
+  try {
+    await debarmentService.countClosedDrive({ drive, closedAt, now });
+  } catch (err) {
+    logger.error(`countClosedDrive failed: ${(err && err.name) || 'Error'}`);
+  }
+}
+
 // D85: the only place where registration closes at the deadline (scheduled job and lazy checks).
 async function closeOneExpired(driveId, now) {
   const drive = await Drive.findOneAndUpdate(
@@ -42,6 +53,7 @@ async function closeOneExpired(driveId, now) {
     after: { status: 'Closed' },
     reason: AUTO_CLOSE_REASON,
   });
+  await countAfterClose(drive, drive.dates.registrationClosesAt, now);
   return drive;
 }
 
@@ -130,6 +142,7 @@ async function close(driveId, actor, now = new Date()) {
     before: { status: drive.status },
     after: { status: closed.status },
   });
+  await countAfterClose(closed, now, now);
   return toDto(closed);
 }
 

@@ -30,9 +30,22 @@ const OFFER_TRANSITIONS = freezeMap({
   CancelledByCompany: [],
 });
 
+const DEBARMENT_TRANSITIONS = freezeMap({
+  Proposed: ['Confirmed', 'Waived'],
+  Confirmed: ['Expired', 'Waived'],
+  Waived: [],
+  Expired: [],
+});
+
 function assertTransition(map, from, to, label = 'record') {
   const allowed = Object.hasOwn(map, from) ? map[from] : [];
   if (!allowed.includes(to)) throw conflict(`A ${label} cannot move from ${from} to ${to}`);
 }
 
-module.exports = { DRIVE_TRANSITIONS, APPLICATION_TRANSITIONS, OFFER_TRANSITIONS, assertTransition };
+module.exports = {
+  DRIVE_TRANSITIONS,
+  APPLICATION_TRANSITIONS,
+  OFFER_TRANSITIONS,
+  DEBARMENT_TRANSITIONS,
+  assertTransition,
+};
