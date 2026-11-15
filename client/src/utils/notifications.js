@@ -5,14 +5,16 @@ const MAX_SHOWN_COUNT = 99
 
 const idText = (value) => (typeof value === 'string' && value.trim() !== '' ? value.trim() : null)
 
-// D130: where a notification leads, or null. Only pages the role may open are returned.
+// D130 / D179: where a notification leads, or null. Only pages the role may open are returned.
 export function notificationTarget(notification, role) {
   const data = notification?.data ?? {}
+  const offerId = idText(data.offerId)
   const applicationId = idText(data.applicationId)
   const driveId = idText(data.driveId)
 
   let path = null
-  if (applicationId && role === 'student') path = '/applications'
+  if (offerId && role === 'student') path = '/offers'
+  else if (applicationId && role === 'student') path = '/applications'
   else if (driveId) path = `/drives/${encodeURIComponent(driveId)}`
   else if (applicationId && REVIEW_ROLES.includes(role)) path = '/reviews'
 

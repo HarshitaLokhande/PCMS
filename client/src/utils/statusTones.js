@@ -1,4 +1,5 @@
-// Badge tones and labels for drives (D103), eligibility, applications and notifications. Pages never choose tones themselves.
+// Badge tones and labels for drives (D103), eligibility, applications, offers and notifications.
+// Pages never choose tones themselves.
 
 const DRIVE_STATUS_TONES = {
   Draft: 'grey',
@@ -88,13 +89,56 @@ export function verifiedTone(verified) {
   return verified === true ? 'green' : 'amber'
 }
 
-// D130: application_received and result notifications are green or amber, decided from their plain text.
+// D177 / D178: offer lifecycle statuses and type badges.
+const OFFER_STATUSES = {
+  Selected: { label: 'Selected', tone: 'blue' },
+  OfferLetterReceived: { label: 'Offer letter received', tone: 'amber' },
+  Accepted: { label: 'Accepted', tone: 'green' },
+  Declined: { label: 'Declined', tone: 'grey' },
+  CancelledByCompany: { label: 'Cancelled by company', tone: 'red' },
+}
+
+const OFFER_TYPES = {
+  fulltime: { label: 'Full-time', tone: 'grey' },
+  internship: { label: 'Internship', tone: 'grey' },
+  ppo: { label: 'PPO', tone: 'grey' },
+}
+
+export function offerStatusLabel(status) {
+  return OFFER_STATUSES[status]?.label ?? (status ? String(status) : '-')
+}
+
+export function offerStatusTone(status) {
+  return OFFER_STATUSES[status]?.tone ?? 'grey'
+}
+
+export function offerTypeLabel(type) {
+  return OFFER_TYPES[type]?.label ?? (type ? String(type) : '-')
+}
+
+export function offerTypeTone(type) {
+  return OFFER_TYPES[type]?.tone ?? 'grey'
+}
+
+export function offerFinalLabel() {
+  return 'Final'
+}
+
+export function offerFinalTone() {
+  return 'green'
+}
+
+// D130 / D131: application_received and result are green or amber from their plain text.
+// D179: offer_choice_deadline and offer_fallback_applied are always amber.
 const AMBER_WORDS = {
   application_received: /held for review/i,
   result: /rejected/i,
 }
 
+const ALWAYS_AMBER = new Set(['offer_choice_deadline', 'offer_fallback_applied'])
+
 export function notificationTone(notification) {
+  if (ALWAYS_AMBER.has(notification?.type)) return 'amber'
   const pattern = AMBER_WORDS[notification?.type]
   if (!pattern) return null
   return pattern.test(String(notification.message ?? '')) ? 'amber' : 'green'

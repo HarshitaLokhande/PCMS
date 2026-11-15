@@ -7,6 +7,7 @@ import { listProgrammes } from '../api/org.js'
 import { listPolicy } from '../api/policy.js'
 import DriveActions from '../components/drives/DriveActions.jsx'
 import DriveApplicantsCard from '../components/drives/DriveApplicantsCard.jsx'
+import DriveOffersCard from '../components/drives/DriveOffersCard.jsx'
 import EligibilityCard from '../components/drives/EligibilityCard.jsx'
 import WhatsAppDialog from '../components/drives/WhatsAppDialog.jsx'
 import { Alert, Badge, Button, ButtonLink, Card, LoadingState, PageHeader, Table } from '../components/ui'
@@ -382,6 +383,10 @@ export default function DriveDetailPage() {
             user={user}
             onDriveReload={reloadDrive}
           />
+        )}
+
+        {isStaff && (
+          <DriveOffersCard key={`offers-${id}`} drive={drive} onDriveReload={reloadDrive} />
         )}
 
         <div>
