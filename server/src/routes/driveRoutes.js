@@ -15,6 +15,7 @@ const {
 const { applicantsQuerySchema } = require('./applicationSchemas');
 const drives = require('../controllers/driveController');
 const applications = require('../controllers/applicationController');
+const offers = require('../controllers/offerController');
 
 const router = express.Router();
 
@@ -81,6 +82,15 @@ router.get(
   requireRole('admin', 'po', 'coordinator'),
   validate({ params: idParamsSchema, query: applicantsQuerySchema }),
   applications.listDriveApplicants
+);
+
+// D154, D136: drive offers. Scope and lazy resolve live in the service.
+router.get(
+  '/:id/offers',
+  authenticate,
+  requireRole('admin', 'po', 'coordinator'),
+  validate({ params: idParamsSchema }),
+  offers.listDriveOffers
 );
 
 module.exports = router;

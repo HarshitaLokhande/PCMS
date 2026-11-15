@@ -49,10 +49,15 @@ const declineBodySchema = z.strictObject({
   reason: z.string().trim().min(5).max(500),
 });
 
+const chooseBodySchema = z.strictObject({
+  offerId: objectIdSchema,
+});
+
 module.exports = {
   idParamsSchema,
   selectBodySchema,
   changeStatusBodySchema,
   acceptBodySchema,
   declineBodySchema,
+  chooseBodySchema,
 };

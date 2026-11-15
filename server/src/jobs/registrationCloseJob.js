@@ -2,6 +2,7 @@ const cron = require('node-cron');
 const config = require('../config/env');
 const logger = require('../utils/logger');
 const driveLifecycle = require('../services/driveLifecycleService');
+const { OFFER_FALLBACK_SCHEDULE, runOfferFallback } = require('./offerFallbackJob');
 
 const REGISTRATION_CLOSE_SCHEDULE = '*/5 * * * *';
 
@@ -25,6 +26,10 @@ function startJobs() {
   tasks = [
     cron.schedule(REGISTRATION_CLOSE_SCHEDULE, () => runRegistrationClose(), {
       name: 'registration-close',
+      noOverlap: true,
+    }),
+    cron.schedule(OFFER_FALLBACK_SCHEDULE, () => runOfferFallback(), {
+      name: 'offer-fallback',
       noOverlap: true,
     }),
   ];

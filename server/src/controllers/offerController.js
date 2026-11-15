@@ -1,6 +1,7 @@
 const asyncHandler = require('../utils/asyncHandler');
 const { ok } = require('../utils/response');
 const offerService = require('../services/offerService');
+const offerChoiceService = require('../services/offerChoiceService');
 
 const select = asyncHandler(async (req, res) => {
   const result = await offerService.select({
@@ -42,4 +43,39 @@ const decline = asyncHandler(async (req, res) => {
   return ok(res, result);
 });
 
-module.exports = { select, changeStatus, accept, decline };
+const choose = asyncHandler(async (req, res) => {
+  const result = await offerChoiceService.choose({
+    user: req.user,
+    offerId: req.validated.body.offerId,
+    now: new Date(),
+  });
+  return ok(res, result);
+});
+
+const listStudentOffers = asyncHandler(async (req, res) => {
+  const result = await offerChoiceService.listStudentOffers({
+    user: req.user,
+    userId: req.validated.params.userId,
+    now: new Date(),
+  });
+  return ok(res, result);
+});
+
+const listDriveOffers = asyncHandler(async (req, res) => {
+  const result = await offerChoiceService.listDriveOffers({
+    user: req.user,
+    driveId: req.validated.params.id,
+    now: new Date(),
+  });
+  return ok(res, result);
+});
+
+module.exports = {
+  select,
+  changeStatus,
+  accept,
+  decline,
+  choose,
+  listStudentOffers,
+  listDriveOffers,
+};

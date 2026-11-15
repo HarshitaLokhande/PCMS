@@ -1,4 +1,5 @@
 // Day 6: select creates the offer; staff and student offer status changes (D139, D140, D28).
+// Choice deadline hooks (D153) and lazy resolve before mutations (D143, D156).
 const Application = require('../models/Application');
 const Drive = require('../models/Drive');
 const Offer = require('../models/Offer');
@@ -7,10 +8,12 @@ const { closeIfExpired } = require('./driveLifecycleService');
 const { canRecordResults } = require('./applicationAccess');
 const { toStaffListItem } = require('./applicationService');
 const { toOfferDto } = require('./offerDto');
+const offerChoice = require('./offerChoiceService');
 const notificationService = require('./notificationService');
 const { APPLICATION_TRANSITIONS, OFFER_TRANSITIONS, assertTransition } = require('../utils/transitions');
 const { AUDIT_ACTIONS } = require('../utils/auditActions');
 const { badRequest, conflict, forbidden, notFound } = require('../utils/AppError');
+const logger = require('../utils/logger');
 
 const DUPLICATE_KEY = 11000;
 const UPDATE_OPTIONS = { returnDocument: 'after', runValidators: true };
@@ -29,6 +32,22 @@ const STAFF_LIST_PROJECTION =
 
 const isCoordinator = (user) => user && user.role === 'coordinator';
 const sameId = (a, b) => a != null && b != null && String(a).toLowerCase() === String(b).toLowerCase();
+
+async function safeSyncChoiceDeadline(studentId, now, options) {
+  try {
+    await offerChoice.syncChoiceDeadline(studentId, now, options);
+  } catch (err) {
+    logger.error(`syncChoiceDeadline failed: ${(err && err.name) || 'Error'}`);
+  }
+}
+
+async function safeResolveExpiredChoices(studentId, now) {
+  try {
+    await offerChoice.resolveExpiredChoices({ studentId, now });
+  } catch (err) {
+    logger.error(`resolveExpiredChoices failed: ${(err && err.name) || 'Error'}`);
+  }
+}
 
 async function revertSelection(applicationId, previousStatus, actorId, now) {
   return Application.findOneAndUpdate(
@@ -134,6 +153,9 @@ async function select({ user, applicationId, body, now = new Date() }) {
     notificationService.notifyApplicationResult(updated, drive, 'Selected')
   );
 
+  // D158: only select may reopen a final choice when a new offer joins the set.
+  await safeSyncChoiceDeadline(application.studentId, now, { reopenAfterFinal: true });
+
   return { application: toStaffListItem(updated), offer: toOfferDto(offer) };
 }
 
@@ -161,7 +183,16 @@ async function loadOfferForStaff(user, offerId, now) {
 }
 
 async function changeStatus({ user, offerId, body, now = new Date() }) {
-  const { offer, drive } = await loadOfferForStaff(user, offerId, now);
+  let { offer, drive } = await loadOfferForStaff(user, offerId, now);
+  await safeResolveExpiredChoices(offer.studentId, now);
+
+  const reloaded = await Offer.findById(offer._id).lean();
+  if (!reloaded) {
+    if (isCoordinator(user)) throw forbidden('You are not assigned to this drive for this task');
+    throw notFound('Offer not found');
+  }
+  offer = reloaded;
+
   const { status, joiningDate, reason, note } = body;
 
   assertTransition(OFFER_TRANSITIONS, offer.status, status, 'offer');
@@ -189,6 +220,8 @@ async function changeStatus({ user, offerId, body, now = new Date() }) {
 
   const setFields = { status };
   if (status === 'OfferLetterReceived') setFields.joiningDate = nextJoiningDate;
+  // D155: cancelling also clears isFinal on that offer.
+  if (status === 'CancelledByCompany') setFields.isFinal = false;
 
   const updated = await Offer.findOneAndUpdate(
     { _id: offer._id, status: offer.status },
@@ -212,6 +245,10 @@ async function changeStatus({ user, offerId, body, now = new Date() }) {
 
   await notificationService.runTrigger(() => notificationService.notifyOfferStatus(updated, drive, status));
 
+  if (status === 'Declined' || status === 'CancelledByCompany') {
+    await safeSyncChoiceDeadline(updated.studentId, now);
+  }
+
   return { offer: toOfferDto(updated) };
 }
 
@@ -222,7 +259,10 @@ async function loadOwnOffer(user, offerId) {
 }
 
 async function transitionOwnOffer({ user, offerId, toStatus, note, now = new Date() }) {
-  const offer = await loadOwnOffer(user, offerId);
+  let offer = await loadOwnOffer(user, offerId);
+  await safeResolveExpiredChoices(offer.studentId, now);
+  offer = await loadOwnOffer(user, offerId);
+
   assertTransition(OFFER_TRANSITIONS, offer.status, toStatus, 'offer');
 
   const entry = {
@@ -249,6 +289,10 @@ async function transitionOwnOffer({ user, offerId, toStatus, note, now = new Dat
     after: { status: updated.status },
     reason: note,
   });
+
+  if (toStatus === 'Declined') {
+    await safeSyncChoiceDeadline(updated.studentId, now);
+  }
 
   return { offer: toOfferDto(updated) };
 }

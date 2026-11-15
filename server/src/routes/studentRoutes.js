@@ -12,6 +12,7 @@ const {
   listStudentsQuerySchema,
 } = require('./studentSchemas');
 const students = require('../controllers/studentController');
+const offers = require('../controllers/offerController');
 
 const router = express.Router();
 
@@ -31,6 +32,13 @@ router.get(
   students.listStudents
 );
 router.get('/me', requireRole('student'), students.getMyProfile);
+// D154: offer reads. Scope and lazy resolve live in the service.
+router.get(
+  '/:userId/offers',
+  requireRole('student', 'admin', 'po', 'coordinator', 'volunteer', 'training'),
+  validate({ params: userIdParamsSchema }),
+  offers.listStudentOffers
+);
 router.get(
   '/:userId',
   requireRole('student', 'admin', 'po', 'coordinator'),

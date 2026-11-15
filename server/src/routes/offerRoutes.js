@@ -7,10 +7,20 @@ const {
   changeStatusBodySchema,
   acceptBodySchema,
   declineBodySchema,
+  chooseBodySchema,
 } = require('./offerSchemas');
 const offers = require('../controllers/offerController');
 
 const router = express.Router();
+
+// Registered before /:id so "choose" is never read as an id (APP-9, D142).
+router.post(
+  '/choose',
+  authenticate,
+  requireRole('student'),
+  validate({ body: chooseBodySchema }),
+  offers.choose
+);
 
 // D140: staff offer status. Scope and self-mutation are checked in the service (D136, D28).
 router.put(
