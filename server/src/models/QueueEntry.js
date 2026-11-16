@@ -17,5 +17,7 @@ const queueEntrySchema = new mongoose.Schema(
 );
 
 queueEntrySchema.index({ panelId: 1, status: 1, position: 1 });
+// D191: one queue entry per student per round.
+queueEntrySchema.index({ roundId: 1, studentId: 1 }, { unique: true });
 
 module.exports = mongoose.model('QueueEntry', queueEntrySchema);

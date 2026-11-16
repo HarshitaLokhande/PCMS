@@ -10,12 +10,17 @@ const {
   createPanelSchema,
   updatePanelSchema,
   listPanelsQuerySchema,
+  driveIdParamsSchema,
+  addEntriesBodySchema,
+  removeEntryBodySchema,
 } = require('./interviewSchemas');
 const interviews = require('../controllers/interviewController');
+const queue = require('../controllers/queueController');
 
 const router = express.Router();
 
 const managers = ['admin', 'po', 'coordinator'];
+const boardRoles = ['admin', 'po', 'coordinator', 'volunteer'];
 
 router.post(
   '/rounds',
@@ -57,12 +62,47 @@ router.get(
   interviews.listPanels
 );
 
+// Fixed board/entry paths before /panels/:id so they are not shadowed later.
+router.post(
+  '/panels/:id/entries',
+  authenticate,
+  requireRole(...managers),
+  validate({ params: idParamsSchema, body: addEntriesBodySchema }),
+  queue.addEntries
+);
+
+router.get(
+  '/panels/:id/board',
+  authenticate,
+  requireRole(...boardRoles),
+  validate({ params: idParamsSchema }),
+  queue.getPanelBoard
+);
+
 router.patch(
   '/panels/:id',
   authenticate,
   requireRole(...managers),
   validate({ params: idParamsSchema, body: updatePanelSchema }),
   interviews.updatePanel
+);
+
+router.get(
+  '/drives/:driveId/board',
+  authenticate,
+  requireRole(...boardRoles),
+  validate({ params: driveIdParamsSchema }),
+  queue.getDriveBoard
+);
+
+router.get('/mine', authenticate, requireRole('student'), queue.listMyInterviews);
+
+router.post(
+  '/entries/:id/remove',
+  authenticate,
+  requireRole(...managers),
+  validate({ params: idParamsSchema, body: removeEntryBodySchema }),
+  queue.removeEntry
 );
 
 module.exports = router;

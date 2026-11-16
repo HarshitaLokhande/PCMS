@@ -59,6 +59,22 @@ const listPanelsQuerySchema = z
     error: 'Provide exactly one of roundId or driveId',
   });
 
+const driveIdParamsSchema = z.object({ driveId: objectIdSchema });
+
+const addEntriesBodySchema = z.strictObject({
+  studentIds: z
+    .array(objectIdSchema)
+    .min(1)
+    .max(100)
+    .refine((values) => new Set(values).size === values.length, {
+      error: 'studentIds must be distinct',
+    }),
+});
+
+const removeEntryBodySchema = z.strictObject({
+  reason: z.string().trim().min(5).max(500),
+});
+
 module.exports = {
   idParamsSchema,
   createRoundSchema,
@@ -67,4 +83,7 @@ module.exports = {
   createPanelSchema,
   updatePanelSchema,
   listPanelsQuerySchema,
+  driveIdParamsSchema,
+  addEntriesBodySchema,
+  removeEntryBodySchema,
 };
