@@ -40,9 +40,16 @@ const listAssignmentsQuerySchema = paginationQuerySchema.extend({
   active: activeQueryField.optional(),
 });
 
+// driveId is a plain string so a malformed id reaches the service (admin 404 / staff 403, D27).
+const listCandidatesQuerySchema = z.strictObject({
+  driveId: z.string().min(1),
+  q: z.string().trim().min(2).max(50).optional(),
+});
+
 module.exports = {
   idParamsSchema,
   createAssignmentSchema,
   updateAssignmentSchema,
   listAssignmentsQuerySchema,
+  listCandidatesQuerySchema,
 };

@@ -34,4 +34,19 @@ const listMine = asyncHandler(async (req, res) => {
   return ok(res, items);
 });
 
-module.exports = { createAssignment, updateAssignment, listAssignments, listMine };
+const listCandidates = asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const { items } = await assignmentService.listCandidates({
+    user: req.user,
+    query: req.validated.query,
+  });
+  return ok(res, { items });
+});
+
+module.exports = {
+  createAssignment,
+  updateAssignment,
+  listAssignments,
+  listMine,
+  listCandidates,
+};

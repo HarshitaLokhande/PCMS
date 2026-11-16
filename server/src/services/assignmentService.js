@@ -11,6 +11,7 @@ const { loadDriveViewer, canViewDrive, driveFilterFor } = require('./driveAccess
 const notificationService = require('./notificationService');
 const { toAssignmentDto, toScopeDto } = require('./assignmentDto');
 const { AUDIT_ACTIONS } = require('../utils/auditActions');
+const { escapeRegex } = require('../utils/escapeRegex');
 const { badRequest, conflict, forbidden, notFound } = require('../utils/AppError');
 
 const DUPLICATE_KEY = 11000;
@@ -611,11 +612,76 @@ async function listMyAssignments({ user }) {
     }));
 }
 
+// D205: people the caller may still assign on a drive (AUTH-9).
+async function listCandidates({ user, query }) {
+  assertManager(user);
+
+  const drive = await loadDriveOrDeny(user, query.driveId);
+  if (drive.status === 'Completed') throw conflict(COMPLETED_DRIVE);
+
+  // Same early empty list as listAssignments: a PO with no department cannot apply the dept rule.
+  if (user.role === 'po' && isEmptyId(user.departmentId)) {
+    return { items: [] };
+  }
+
+  if (!(await mayManageDrive(user, drive))) {
+    throw forbidden('This drive is outside your scope');
+  }
+
+  const roles = user.role === 'coordinator' ? ['volunteer'] : ['coordinator', 'volunteer'];
+  const assignedIds = await CoordinatorAssignment.distinct('userId', {
+    driveId: toObjectId(drive._id),
+  });
+  const excluded = new Set([idKey(user.id), ...assignedIds.map(idKey)]);
+
+  const filter = {
+    active: true,
+    role: { $in: roles },
+    _id: { $nin: [...excluded].map(toObjectId) },
+  };
+
+  if (user.role === 'po') {
+    filter.departmentId = toObjectId(user.departmentId);
+    if (!isEmptyId(user.categoryId)) {
+      filter.categoryId = toObjectId(user.categoryId);
+    }
+  } else if (user.role === 'coordinator' && !isEmptyId(user.departmentId)) {
+    filter.departmentId = toObjectId(user.departmentId);
+  }
+
+  if (query.q) {
+    filter.name = { $regex: escapeRegex(query.q), $options: 'i' };
+  }
+
+  const ownAssignment =
+    user.role === 'coordinator' ? await findActiveAssignment(user.id, drive._id) : null;
+
+  const rows = await User.find(filter)
+    .select('name email role active departmentId categoryId')
+    .sort({ name: 1, _id: 1 })
+    .lean();
+
+  const items = [];
+  for (const row of rows) {
+    if (!mayAssignUser(user, row, { functions: [] }, ownAssignment)) continue;
+    items.push({
+      id: String(row._id),
+      name: row.name,
+      email: row.email,
+      role: row.role,
+    });
+    if (items.length >= 50) break;
+  }
+
+  return { items };
+}
+
 module.exports = {
   createAssignment,
   updateAssignment,
   listAssignments,
   listMyAssignments,
+  listCandidates,
   mayManageDrive,
   mayAssignUser,
   scopeWithinCaller,

@@ -7,12 +7,13 @@ const {
   createAssignmentSchema,
   updateAssignmentSchema,
   listAssignmentsQuerySchema,
+  listCandidatesQuerySchema,
 } = require('./assignmentSchemas');
 const assignments = require('../controllers/assignmentController');
 
 const router = express.Router();
 
-// Fixed path before /:id (D187).
+// Fixed paths before /:id (D187, D205).
 router.get(
   '/',
   authenticate,
@@ -30,6 +31,14 @@ router.post(
 );
 
 router.get('/mine', authenticate, requireRole('coordinator', 'volunteer'), assignments.listMine);
+
+router.get(
+  '/candidates',
+  authenticate,
+  requireRole('admin', 'po', 'coordinator'),
+  validate({ query: listCandidatesQuerySchema }),
+  assignments.listCandidates
+);
 
 router.patch(
   '/:id',
