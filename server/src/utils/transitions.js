@@ -37,6 +37,14 @@ const DEBARMENT_TRANSITIONS = freezeMap({
   Expired: [],
 });
 
+const QUEUE_TRANSITIONS = freezeMap({
+  NotArrived: ['CalledToWaitingRoom', 'Absent'],
+  CalledToWaitingRoom: ['Ongoing', 'Absent'],
+  Ongoing: ['Completed'],
+  Absent: ['CalledToWaitingRoom'],
+  Completed: [],
+});
+
 function assertTransition(map, from, to, label = 'record') {
   const allowed = Object.hasOwn(map, from) ? map[from] : [];
   if (!allowed.includes(to)) throw conflict(`A ${label} cannot move from ${from} to ${to}`);
@@ -47,5 +55,6 @@ module.exports = {
   APPLICATION_TRANSITIONS,
   OFFER_TRANSITIONS,
   DEBARMENT_TRANSITIONS,
+  QUEUE_TRANSITIONS,
   assertTransition,
 };

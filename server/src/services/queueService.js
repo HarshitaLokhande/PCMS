@@ -18,6 +18,7 @@ const { toPanelDto } = require('./interviewDto');
 const { toQueueEntryDto } = require('./queueDto');
 const { AUDIT_ACTIONS } = require('../utils/auditActions');
 const { formatIst } = require('../utils/formatIst');
+const { QUEUE_TRANSITIONS, assertTransition } = require('../utils/transitions');
 const { conflict, forbidden, notFound } = require('../utils/AppError');
 const { QUEUE_STATUSES } = require('../models/enums');
 
@@ -29,12 +30,16 @@ const TERMINAL_QUEUE = new Set(['Completed', 'Absent']);
 const PANEL_BOARD_LIMIT = 500;
 const DRIVE_BOARD_LIMIT = 1000;
 const MY_INTERVIEWS_LIMIT = 100;
+const UPDATE_OPTIONS = { returnDocument: 'after', runValidators: true };
 
 const CANNOT_ADD = 'This student cannot be added: no shortlisted application on this drive';
 const ALREADY_IN_ROUND = 'This student is already in a queue for this round';
 const DRIVE_NOT_IN_PROGRESS = 'Students can only be added to a queue while the drive is InProgress';
+const STATUS_DRIVE_NOT_IN_PROGRESS = 'Queue status can only be updated while the drive is InProgress';
 const REMOVE_NOT_NOT_ARRIVED = 'Only a NotArrived entry can be removed from the queue';
 const ENTRY_CHANGED = 'The queue entry changed in the meantime. Reload it and try again.';
+const ENTRY_OUTSIDE_SCOPE = 'This queue entry is outside your scope';
+const OWN_RECORD = 'You cannot change the status of your own record';
 
 const idKey = (id) => String(id).toLowerCase();
 const sameId = (a, b) => a != null && b != null && idKey(a) === idKey(b);
@@ -589,6 +594,142 @@ async function getDriveBoard({ user, driveId }) {
   return { rounds: roundItems, truncated: totalVisible > DRIVE_BOARD_LIMIT };
 }
 
+async function assertQueueStatusAccess(user, entry) {
+  if (user.role === 'admin') return;
+
+  if (user.role === 'volunteer') {
+    const panel = await Panel.findById(entry.panelId).lean();
+    if (!panel) throw forbidden(ENTRY_OUTSIDE_SCOPE);
+    try {
+      await assertVolunteerOnPanel(user, panel);
+    } catch {
+      throw forbidden(ENTRY_OUTSIDE_SCOPE);
+    }
+    return;
+  }
+
+  const drive = await Drive.findById(entry.driveId).lean();
+  if (!drive) throw forbidden(ENTRY_OUTSIDE_SCOPE);
+
+  const application = await Application.findOne({
+    driveId: entry.driveId,
+    studentId: entry.studentId,
+  })
+    .select('profileSnapshot')
+    .lean();
+  const snapshot = (application && application.profileSnapshot) || null;
+
+  if (user.role === 'po') {
+    const viewer = await loadDriveViewer(user);
+    if (canViewDrive(viewer, drive) !== true) throw forbidden(ENTRY_OUTSIDE_SCOPE);
+    const scope = applicationScopeFor(user);
+    if (!scope || !snapshot || scope.covers(snapshot) !== true) throw forbidden(ENTRY_OUTSIDE_SCOPE);
+    return;
+  }
+
+  if (user.role === 'coordinator') {
+    const assignment = await findActiveAssignment(user.id, entry.driveId);
+    if (!assignment || !hasFunction(assignment, ['interview_rooms'])) {
+      throw forbidden(ENTRY_OUTSIDE_SCOPE);
+    }
+    const scope = applicationScopeFor(user, assignment);
+    if (!scope || !snapshot || scope.covers(snapshot) !== true) throw forbidden(ENTRY_OUTSIDE_SCOPE);
+    return;
+  }
+
+  throw forbidden('You do not have permission to do this');
+}
+
+async function toBoardItemForCaller(user, entry) {
+  const includeStaffFields = user.role !== 'volunteer';
+  const appsByStudent = await loadSnapshotsByStudents(entry.driveId, [entry.studentId]);
+  const application = appsByStudent.get(idKey(entry.studentId));
+  let programmeName = null;
+  if (includeStaffFields) {
+    const programmeId =
+      application && application.profileSnapshot && application.profileSnapshot.programmeId;
+    if (programmeId != null) {
+      const names = await loadProgrammeNames([programmeId]);
+      programmeName = names.get(String(programmeId)) ?? null;
+    }
+  }
+  return toBoardEntryItem(entry, application, programmeName, includeStaffFields);
+}
+
+async function notifyCalledToWaitingRoom(entry, drive) {
+  await notificationService.runTrigger(async () => {
+    const [panel, round, company] = await Promise.all([
+      Panel.findById(entry.panelId).select('name room').lean(),
+      InterviewRound.findById(entry.roundId).select('name').lean(),
+      Company.findById(drive.companyId).select('name').lean(),
+    ]);
+    if (!panel || !round) return 0;
+    const companyName = (company && company.name) || 'the company';
+    const text = fitMessage(
+      `Please come to the waiting room for ${round.name}. Panel ${panel.name}, room ${panel.room}. ${companyName}`
+    );
+    return notificationService.notify([entry.studentId], {
+      type: 'queue_status',
+      message: text,
+      data: {
+        driveId: entry.driveId,
+        roundId: entry.roundId,
+        panelId: entry.panelId,
+        entryId: entry._id,
+      },
+    });
+  });
+}
+
+// INT-3, INT-4, INT-9; D192, D203. Atomic status move with board-shaped response.
+async function updateStatus({ user, id, body, now = new Date() }) {
+  assertBoardRole(user);
+
+  const entry = await loadEntryOrDeny(user, id);
+
+  // D28 / T-Q5: nobody may change the status of their own queue entry.
+  if (sameId(entry.studentId, user.id)) throw forbidden(OWN_RECORD);
+
+  await assertQueueStatusAccess(user, entry);
+
+  let drive = await Drive.findById(entry.driveId).lean();
+  if (!drive) {
+    if (user.role === 'admin') throw notFound('Queue entry not found');
+    throw forbidden(ENTRY_OUTSIDE_SCOPE);
+  }
+  drive = (await closeIfExpired(drive._id, now)) || drive;
+  if (!drive || drive.status !== 'InProgress') throw conflict(STATUS_DRIVE_NOT_IN_PROGRESS);
+
+  const nextStatus = body.status;
+  assertTransition(QUEUE_TRANSITIONS, entry.status, nextStatus, 'queue entry');
+
+  const updated = await QueueEntry.findOneAndUpdate(
+    { _id: entry._id, status: entry.status },
+    { $set: { status: nextStatus, updatedBy: user.id } },
+    UPDATE_OPTIONS
+  ).lean();
+  if (!updated) throw conflict(ENTRY_CHANGED);
+
+  await audit({
+    actorId: user.id,
+    action: AUDIT_ACTIONS.QUEUE_STATUS_CHANGED,
+    entityType: 'QueueEntry',
+    entityId: updated._id,
+    driveId: updated.driveId,
+    before: { status: entry.status },
+    after: { status: updated.status },
+    reason: body.note,
+  });
+
+  if (updated.status === 'CalledToWaitingRoom') {
+    await notifyCalledToWaitingRoom(updated, drive);
+  }
+
+  const boardEntry = await toBoardItemForCaller(user, updated);
+  // Day 8 emits the socket event after this point. Prompt 5 adds the application pipeline steps.
+  return boardEntry;
+}
+
 async function listMyInterviews({ user }) {
   if (!user || user.role !== 'student') {
     throw forbidden('You do not have permission to do this');
@@ -683,7 +824,9 @@ async function listMyInterviews({ user }) {
 module.exports = {
   addEntries,
   removeEntry,
+  updateStatus,
   getPanelBoard,
   getDriveBoard,
   listMyInterviews,
+  assertVolunteerOnPanel,
 };

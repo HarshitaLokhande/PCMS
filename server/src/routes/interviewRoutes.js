@@ -13,6 +13,7 @@ const {
   driveIdParamsSchema,
   addEntriesBodySchema,
   removeEntryBodySchema,
+  updateStatusBodySchema,
 } = require('./interviewSchemas');
 const interviews = require('../controllers/interviewController');
 const queue = require('../controllers/queueController');
@@ -103,6 +104,14 @@ router.post(
   requireRole(...managers),
   validate({ params: idParamsSchema, body: removeEntryBodySchema }),
   queue.removeEntry
+);
+
+router.patch(
+  '/entries/:id/status',
+  authenticate,
+  requireRole(...boardRoles),
+  validate({ params: idParamsSchema, body: updateStatusBodySchema }),
+  queue.updateStatus
 );
 
 module.exports = router;

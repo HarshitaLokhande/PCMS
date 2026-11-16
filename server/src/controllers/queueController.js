@@ -22,6 +22,16 @@ const removeEntry = asyncHandler(async (req, res) => {
   return ok(res, result);
 });
 
+const updateStatus = asyncHandler(async (req, res) => {
+  const entry = await queueService.updateStatus({
+    user: req.user,
+    id: req.validated.params.id,
+    body: req.validated.body,
+    now: new Date(),
+  });
+  return ok(res, { entry });
+});
+
 const getPanelBoard = asyncHandler(async (req, res) => {
   const board = await queueService.getPanelBoard({
     user: req.user,
@@ -46,6 +56,7 @@ const listMyInterviews = asyncHandler(async (req, res) => {
 module.exports = {
   addEntries,
   removeEntry,
+  updateStatus,
   getPanelBoard,
   getDriveBoard,
   listMyInterviews,

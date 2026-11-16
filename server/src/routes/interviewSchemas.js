@@ -1,5 +1,5 @@
 const { z } = require('zod');
-const { INTERVIEW_MODES } = require('../models/enums');
+const { INTERVIEW_MODES, QUEUE_STATUSES } = require('../models/enums');
 const { objectIdSchema, dateTimeField } = require('../utils/zodHelpers');
 
 const idParamsSchema = z.object({ id: objectIdSchema });
@@ -75,6 +75,11 @@ const removeEntryBodySchema = z.strictObject({
   reason: z.string().trim().min(5).max(500),
 });
 
+const updateStatusBodySchema = z.strictObject({
+  status: z.enum(QUEUE_STATUSES),
+  note: z.string().trim().min(5).max(500).optional(),
+});
+
 module.exports = {
   idParamsSchema,
   createRoundSchema,
@@ -86,4 +91,5 @@ module.exports = {
   driveIdParamsSchema,
   addEntriesBodySchema,
   removeEntryBodySchema,
+  updateStatusBodySchema,
 };
