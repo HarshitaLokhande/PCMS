@@ -14,6 +14,7 @@ const { applicationScopeFor } = require('./studentScopeService');
 const { loadDriveViewer, canViewDrive } = require('./driveAccess');
 const { closeIfExpired } = require('./driveLifecycleService');
 const notificationService = require('./notificationService');
+const queuePipelineService = require('./queuePipelineService');
 const { toPanelDto } = require('./interviewDto');
 const { toQueueEntryDto } = require('./queueDto');
 const { AUDIT_ACTIONS } = require('../utils/auditActions');
@@ -21,6 +22,7 @@ const { formatIst } = require('../utils/formatIst');
 const { QUEUE_TRANSITIONS, assertTransition } = require('../utils/transitions');
 const { conflict, forbidden, notFound } = require('../utils/AppError');
 const { QUEUE_STATUSES } = require('../models/enums');
+const logger = require('../utils/logger');
 
 const DUPLICATE_KEY = 11000;
 const MANAGER_ROLES = new Set(['admin', 'po', 'coordinator']);
@@ -725,8 +727,19 @@ async function updateStatus({ user, id, body, now = new Date() }) {
     await notifyCalledToWaitingRoom(updated, drive);
   }
 
+  try {
+    await queuePipelineService.afterQueueChange({
+      entry: updated,
+      previousStatus: entry.status,
+      actor: user,
+      now,
+    });
+  } catch (err) {
+    logger.error((err && err.name) || 'Error');
+  }
+
   const boardEntry = await toBoardItemForCaller(user, updated);
-  // Day 8 emits the socket event after this point. Prompt 5 adds the application pipeline steps.
+  // Day 8 emits the socket event after this point. Prompt 5 (application pipeline) is done.
   return boardEntry;
 }
 

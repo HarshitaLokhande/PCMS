@@ -188,4 +188,4 @@ async function recordRound({ user, applicationId, body, now = new Date() }) {
   return toStaffListItem(updated);
 }
 
-module.exports = { recordRound };
+module.exports = { recordRound, saveRound };
