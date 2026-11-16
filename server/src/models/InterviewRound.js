@@ -15,4 +15,7 @@ const interviewRoundSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// D198: unique name per drive (service also compares case-insensitively).
+interviewRoundSchema.index({ driveId: 1, name: 1 }, { unique: true });
+
 module.exports = mongoose.model('InterviewRound', interviewRoundSchema);

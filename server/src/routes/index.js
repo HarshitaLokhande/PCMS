@@ -13,6 +13,7 @@ const offerRoutes = require('./offerRoutes');
 const debarmentRoutes = require('./debarmentRoutes');
 const notificationRoutes = require('./notificationRoutes');
 const assignmentRoutes = require('./assignmentRoutes');
+const interviewRoutes = require('./interviewRoutes');
 
 const router = express.Router();
 
@@ -30,5 +31,6 @@ router.use('/offers', offerRoutes);
 router.use('/debarments', debarmentRoutes);
 router.use('/notifications', notificationRoutes);
 router.use('/assignments', assignmentRoutes);
+router.use('/interviews', interviewRoutes);
 
 module.exports = router;
