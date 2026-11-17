@@ -42,7 +42,7 @@ export const routes = [
   { path: '/reviews', title: 'Review cases', roles: ['admin', 'po'], builtOn: 'Day 5' },
   { path: '/debarments', title: 'Debarments', roles: ['admin', 'po'], builtOn: 'Day 6' },
   { path: '/queue', title: 'Queue', roles: ['admin', 'po', 'coordinator', 'volunteer'], builtOn: 'Day 7' },
-  { path: '/interview-status', title: 'Interview status', roles: ['student'], builtOn: 'Day 8' },
+  { path: '/interview-status', title: 'Interview status', roles: ['student'], builtOn: 'Day 7' },
   // D130: every role has the page (staff reach it from the bell); only students see it in the sidebar.
   {
     path: '/notifications',

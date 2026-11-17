@@ -8,6 +8,7 @@ import {
   Alert,
   Badge,
   Button,
+  ButtonLink,
   Card,
   EmptyState,
   LoadingState,
@@ -398,14 +399,29 @@ export default function DriveInterviewsCard({
     )
   }
 
+  const showOpenQueue = drive?.status === 'InProgress'
+
   return (
     <Card
       title="Interviews"
       actions={
-        canManage && (
-          <Button onClick={openCreateRound} disabled={busyReload} className="w-full md:w-auto">
-            Add round
-          </Button>
+        (showOpenQueue || canManage) && (
+          <div className="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap md:w-auto">
+            {showOpenQueue && (
+              <ButtonLink
+                to={`/queue?drive=${encodeURIComponent(driveId)}`}
+                variant="secondary"
+                className="w-full md:w-auto"
+              >
+                Open queue
+              </ButtonLink>
+            )}
+            {canManage && (
+              <Button onClick={openCreateRound} disabled={busyReload} className="w-full md:w-auto">
+                Add round
+              </Button>
+            )}
+          </div>
         )
       }
     >

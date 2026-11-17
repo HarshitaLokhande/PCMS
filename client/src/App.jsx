@@ -16,12 +16,14 @@ import DriveFormPage from './pages/DriveFormPage.jsx'
 import DrivesPage from './pages/DrivesPage.jsx'
 import ForbiddenPage from './pages/ForbiddenPage.jsx'
 import ImportStudentsPage from './pages/ImportStudentsPage.jsx'
+import InterviewStatusPage from './pages/InterviewStatusPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 import NotificationsPage from './pages/NotificationsPage.jsx'
 import OffersPage from './pages/OffersPage.jsx'
 import PlaceholderPage from './pages/PlaceholderPage.jsx'
 import ProfilePage from './pages/ProfilePage.jsx'
+import QueuePage from './pages/QueuePage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
 import ResultsPage from './pages/ResultsPage.jsx'
 import ReviewsPage from './pages/ReviewsPage.jsx'
@@ -43,6 +45,8 @@ const BUILT_PAGES = {
   '/results': ResultsPage,
   '/reviews': ReviewsPage,
   '/debarments': DebarmentsPage,
+  '/queue': QueuePage,
+  '/interview-status': InterviewStatusPage,
   '/notifications': NotificationsPage,
   [CHANGE_PASSWORD_PATH]: ChangePasswordPage,
 }

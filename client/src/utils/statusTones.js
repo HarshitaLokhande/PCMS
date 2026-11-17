@@ -172,15 +172,34 @@ export function interviewModeTone(mode) {
   return INTERVIEW_MODES[mode]?.tone ?? 'grey'
 }
 
+// D213: queue entry status badges. Labels live in utils/queueRights.js (QUEUE_STATUS_WORDS).
+const QUEUE_STATUS_TONES = {
+  NotArrived: 'grey',
+  CalledToWaitingRoom: 'amber',
+  Ongoing: 'blue',
+  Completed: 'green',
+  Absent: 'red',
+}
+
+export function queueStatusTone(status) {
+  return QUEUE_STATUS_TONES[status] ?? 'grey'
+}
+
 // D130 / D131: application_received and result are green or amber from their plain text.
 // D179: offer_choice_deadline and offer_fallback_applied are always amber.
 // D184: debarment_set is always amber.
+// D214: queue_status is always amber.
 const AMBER_WORDS = {
   application_received: /held for review/i,
   result: /rejected/i,
 }
 
-const ALWAYS_AMBER = new Set(['offer_choice_deadline', 'offer_fallback_applied', 'debarment_set'])
+const ALWAYS_AMBER = new Set([
+  'offer_choice_deadline',
+  'offer_fallback_applied',
+  'debarment_set',
+  'queue_status',
+])
 
 export function notificationTone(notification) {
   if (ALWAYS_AMBER.has(notification?.type)) return 'amber'

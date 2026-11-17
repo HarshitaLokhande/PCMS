@@ -1,0 +1,541 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { listMyAssignments } from '../api/assignments.js'
+import { errorMessage } from '../api/client.js'
+import { listDrives } from '../api/drives.js'
+import { getDriveBoard, updateEntryStatus } from '../api/interviews.js'
+import RemoveEntryDialog from '../components/queue/RemoveEntryDialog.jsx'
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  LoadingState,
+  PageHeader,
+  Select,
+} from '../components/ui'
+import { useAuth } from '../hooks/useAuth.js'
+import { useVisiblePolling } from '../hooks/useVisiblePolling.js'
+import { formatDateTime } from '../utils/dates.js'
+import { canRemoveEntry, QUEUE_STATUS_WORDS, queueActionsFor } from '../utils/queueRights.js'
+import {
+  interviewModeLabel,
+  interviewModeTone,
+  queueStatusTone,
+} from '../utils/statusTones.js'
+
+const TITLE = 'Queue'
+const DRIVE_PAGE_LIMIT = 100
+const STAFF_ROLES = new Set(['admin', 'po'])
+const ASSIGNMENT_ROLES = new Set(['coordinator', 'volunteer'])
+
+const COUNT_BADGES = [
+  { key: 'NotArrived', label: 'Not arrived' },
+  { key: 'CalledToWaitingRoom', label: 'Called' },
+  { key: 'Ongoing', label: 'Interview' },
+  { key: 'Completed', label: 'Done' },
+  { key: 'Absent', label: 'Absent' },
+]
+
+function driveOptionLabel(drive) {
+  const company = drive.companyName || drive.company?.name || 'Company'
+  const role = drive.roleTitle
+  return role ? `${company} · ${role}` : company
+}
+
+function EntryActions({ entry, user, busy, onStatus, onRemove, stacked = false }) {
+  const actions = queueActionsFor(entry.status)
+  const showRemove = canRemoveEntry(user, entry)
+
+  if (actions.length === 0 && !showRemove) {
+    return <span className="text-sm text-gray-500">-</span>
+  }
+
+  const layout = stacked
+    ? 'flex flex-col gap-2'
+    : 'flex w-44 flex-col gap-2'
+
+  return (
+    <div className={layout}>
+      {actions.map((action) => (
+        <Button
+          key={action.status}
+          size="sm"
+          variant={action.tone === 'danger' ? 'danger' : 'primary'}
+          onClick={() => onStatus(entry, action.status)}
+          disabled={busy}
+          aria-label={`${action.label} for ${entry.name || 'student'}`}
+          className="min-h-11 w-full"
+        >
+          {action.label}
+        </Button>
+      ))}
+      {showRemove && (
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => onRemove(entry)}
+          disabled={busy}
+          aria-label={`Remove ${entry.name || 'student'} from queue`}
+          className="min-h-11 w-full"
+        >
+          Remove from queue
+        </Button>
+      )}
+    </div>
+  )
+}
+
+function EntryCard({ entry, isStaff, user, busy, onStatus, onRemove }) {
+  return (
+    <div className="min-w-0 rounded-md border border-gray-200 bg-gray-50 p-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="font-medium break-words text-gray-900">
+            #{entry.position} · {entry.name || '-'}
+          </p>
+          <p className="text-sm break-words text-gray-600">{entry.enrollmentNo || '-'}</p>
+          {isStaff && entry.programmeName && (
+            <p className="mt-1 text-sm break-words text-gray-600">{entry.programmeName}</p>
+          )}
+        </div>
+        <Badge tone={queueStatusTone(entry.status)} wrap>
+          {QUEUE_STATUS_WORDS[entry.status] || entry.status}
+        </Badge>
+      </div>
+      <div className="mt-3">
+        <EntryActions
+          entry={entry}
+          user={user}
+          busy={busy}
+          onStatus={onStatus}
+          onRemove={onRemove}
+          stacked
+        />
+      </div>
+    </div>
+  )
+}
+
+function EntryRow({ entry, isStaff, user, busy, onStatus, onRemove }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-3 border-t border-gray-100 py-3 first:border-t-0 first:pt-0 last:pb-0 md:flex-row md:items-start md:justify-between">
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="font-medium break-words text-gray-900">
+            #{entry.position} · {entry.name || '-'}
+          </p>
+          <Badge tone={queueStatusTone(entry.status)} wrap>
+            {QUEUE_STATUS_WORDS[entry.status] || entry.status}
+          </Badge>
+        </div>
+        <p className="mt-1 text-sm break-words text-gray-600">{entry.enrollmentNo || '-'}</p>
+        {isStaff && entry.programmeName && (
+          <p className="mt-0.5 text-sm break-words text-gray-600">{entry.programmeName}</p>
+        )}
+      </div>
+      <div className="shrink-0 md:w-44">
+        <EntryActions entry={entry} user={user} busy={busy} onStatus={onStatus} onRemove={onRemove} />
+      </div>
+    </div>
+  )
+}
+
+function PanelCard({ panelItem, isStaff, user, busyEntryId, onStatus, onRemove }) {
+  const panel = panelItem.panel
+  const counts = panelItem.counts || {}
+  const entries = panelItem.entries || []
+
+  return (
+    <Card>
+      <div className="min-w-0">
+        <p className="font-medium break-words text-gray-900">{panel?.name || 'Panel'}</p>
+        <p className="text-sm break-words text-gray-600">Room {panel?.room || '-'}</p>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {COUNT_BADGES.map((item) => (
+          <Badge key={item.key} tone={queueStatusTone(item.key)}>
+            {item.label} {counts[item.key] ?? 0}
+          </Badge>
+        ))}
+      </div>
+      <div className="mt-4">
+        {entries.length === 0 ? (
+          <p className="text-sm text-gray-600">Nothing here yet</p>
+        ) : (
+          <>
+            <ul aria-label={`Entries for ${panel?.name || 'panel'}`} className="flex flex-col gap-3 md:hidden">
+              {entries.map((entry) => (
+                <li key={entry.id} className="min-w-0">
+                  <EntryCard
+                    entry={entry}
+                    isStaff={isStaff}
+                    user={user}
+                    busy={busyEntryId === entry.id}
+                    onStatus={onStatus}
+                    onRemove={onRemove}
+                  />
+                </li>
+              ))}
+            </ul>
+            <div className="hidden md:block">
+              {entries.map((entry) => (
+                <EntryRow
+                  key={entry.id}
+                  entry={entry}
+                  isStaff={isStaff}
+                  user={user}
+                  busy={busyEntryId === entry.id}
+                  onStatus={onStatus}
+                  onRemove={onRemove}
+                />
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </Card>
+  )
+}
+
+function RoundSection({ roundItem, isStaff, user, busyEntryId, onStatus, onRemove }) {
+  const round = roundItem.round
+  const panels = roundItem.panels || []
+
+  return (
+    <section className="min-w-0" aria-label={round?.name || 'Round'}>
+      <div className="mb-3 min-w-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-lg font-semibold break-words text-gray-900">{round?.name || 'Round'}</h2>
+          {round?.mode && (
+            <Badge tone={interviewModeTone(round.mode)}>{interviewModeLabel(round.mode)}</Badge>
+          )}
+        </div>
+        <p className="mt-1 text-sm break-words text-gray-600">
+          {formatDateTime(round?.dateTime)}
+          {round?.location ? ` · ${round.location}` : ''}
+        </p>
+      </div>
+      {panels.length === 0 ? (
+        <EmptyState title="Nothing here yet" />
+      ) : (
+        <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {panels.map((panelItem) => (
+            <li key={panelItem.panel?.id} className="min-w-0">
+              <PanelCard
+                panelItem={panelItem}
+                isStaff={isStaff}
+                user={user}
+                busyEntryId={busyEntryId}
+                onStatus={onStatus}
+                onRemove={onRemove}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+// D213: queue board for admin, PO, coordinator and volunteer.
+export default function QueuePage() {
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const driveFromUrl = searchParams.get('drive') || ''
+
+  const isStaff = user?.role !== 'volunteer'
+  const usesAssignments = ASSIGNMENT_ROLES.has(user?.role)
+  const usesDriveList = STAFF_ROLES.has(user?.role)
+
+  const [driveOptions, setDriveOptions] = useState([])
+  const [drivesMeta, setDrivesMeta] = useState({ loading: true, error: '', truncated: false, shown: 0 })
+  // Board payload is tagged with driveId so a reply for a left drive is ignored in render (D110).
+  const [boardState, setBoardState] = useState({ driveId: '', board: null, error: '', bgError: '' })
+  const [actionError, setActionError] = useState('')
+  const [busyEntryId, setBusyEntryId] = useState(null)
+  const [removeTarget, setRemoveTarget] = useState(null)
+
+  const boardRef = useRef(null)
+  const selectedDriveRef = useRef(driveFromUrl)
+
+  useEffect(() => {
+    selectedDriveRef.current = driveFromUrl
+    boardRef.current = null
+  }, [driveFromUrl])
+
+  useEffect(() => {
+    if (!user) return undefined
+    const controller = new AbortController()
+
+    async function loadDrives() {
+      setDrivesMeta({ loading: true, error: '', truncated: false, shown: 0 })
+      try {
+        if (usesDriveList) {
+          const { items, meta } = await listDrives(
+            { status: 'InProgress', page: 1, limit: DRIVE_PAGE_LIMIT },
+            { signal: controller.signal }
+          )
+          if (controller.signal.aborted) return
+          const options = (items || []).map((drive) => ({
+            value: String(drive.id),
+            label: driveOptionLabel(drive),
+          }))
+          const total = meta?.total ?? options.length
+          setDriveOptions(options)
+          setDrivesMeta({
+            loading: false,
+            error: '',
+            truncated: total > options.length,
+            shown: options.length,
+          })
+        } else if (usesAssignments) {
+          const rows = await listMyAssignments({ signal: controller.signal })
+          if (controller.signal.aborted) return
+          const seen = new Set()
+          const options = []
+          for (const row of rows || []) {
+            const functions = row.functions || []
+            if (!functions.includes('interview_rooms')) continue
+            const drive = row.drive
+            if (!drive || drive.status !== 'InProgress') continue
+            const id = String(drive.id)
+            if (seen.has(id)) continue
+            seen.add(id)
+            options.push({ value: id, label: driveOptionLabel(drive) })
+          }
+          setDriveOptions(options)
+          setDrivesMeta({ loading: false, error: '', truncated: false, shown: options.length })
+        } else {
+          setDriveOptions([])
+          setDrivesMeta({ loading: false, error: '', truncated: false, shown: 0 })
+        }
+      } catch (err) {
+        if (controller.signal.aborted || err?.name === 'AbortError') return
+        setDriveOptions([])
+        setDrivesMeta({ loading: false, error: errorMessage(err), truncated: false, shown: 0 })
+      }
+    }
+
+    loadDrives()
+    return () => controller.abort()
+  }, [user, usesAssignments, usesDriveList])
+
+  // Deep links keep driveFromUrl even before the picker list loads; the Select only
+  // shows a value once that id is in the options.
+  const selectedDriveId = driveFromUrl
+  const selectValue = driveOptions.some((option) => option.value === selectedDriveId)
+    ? selectedDriveId
+    : ''
+
+  function selectDrive(nextId) {
+    setActionError('')
+    setBusyEntryId(null)
+    setRemoveTarget(null)
+    const params = new URLSearchParams(searchParams)
+    if (nextId) params.set('drive', nextId)
+    else params.delete('drive')
+    const query = params.toString()
+    navigate(query ? `/queue?${query}` : '/queue', { replace: true })
+  }
+
+  const loadBoard = useCallback(async (signal) => {
+    const driveId = selectedDriveRef.current
+    if (!driveId) {
+      boardRef.current = null
+      setBoardState({ driveId: '', board: null, error: '', bgError: '' })
+      return
+    }
+    try {
+      const next = await getDriveBoard(driveId, { signal })
+      // D110: ignore a reply for a drive the user has already left.
+      if (signal.aborted || selectedDriveRef.current !== driveId) return
+      boardRef.current = next
+      setBoardState({ driveId, board: next, error: '', bgError: '' })
+    } catch (err) {
+      if (signal.aborted || err?.name === 'AbortError') return
+      if (selectedDriveRef.current !== driveId) return
+      const message = errorMessage(err)
+      if (boardRef.current != null) {
+        setBoardState((current) =>
+          current.driveId === driveId
+            ? { ...current, bgError: message }
+            : { driveId, board: null, error: message, bgError: '' }
+        )
+      } else {
+        boardRef.current = null
+        setBoardState({ driveId, board: null, error: message, bgError: '' })
+      }
+    }
+  }, [])
+
+  const { refresh, lastLoadedAt } = useVisiblePolling(loadBoard, [selectedDriveId], {
+    enabled: Boolean(selectedDriveId),
+  })
+
+  async function handleStatus(entry, status) {
+    if (busyEntryId) return
+    const driveId = selectedDriveRef.current
+    setBusyEntryId(entry.id)
+    setActionError('')
+    try {
+      await updateEntryStatus(entry.id, { status })
+      if (selectedDriveRef.current !== driveId) return
+      await refresh()
+    } catch (err) {
+      if (selectedDriveRef.current !== driveId) return
+      if (err?.status === 409 || err?.status === 403) {
+        setActionError(errorMessage(err))
+        await refresh()
+      } else {
+        setActionError(errorMessage(err))
+      }
+    } finally {
+      if (selectedDriveRef.current === driveId) setBusyEntryId(null)
+    }
+  }
+
+  function openRemove(entry) {
+    setActionError('')
+    setRemoveTarget({ entry, driveId: selectedDriveId })
+  }
+
+  async function handleRemoved() {
+    const driveId = selectedDriveRef.current
+    setRemoveTarget(null)
+    if (selectedDriveRef.current !== driveId) return
+    await refresh()
+  }
+
+  const removeEntry =
+    removeTarget && removeTarget.driveId === selectedDriveId ? removeTarget.entry : null
+  const visibleActionError = boardState.driveId === selectedDriveId ? actionError : ''
+
+  const board = boardState.driveId === selectedDriveId ? boardState.board : null
+  const boardError = boardState.driveId === selectedDriveId ? boardState.error : ''
+  const bgError = boardState.driveId === selectedDriveId ? boardState.bgError : ''
+  const rounds = board?.rounds || []
+  const boardEmpty =
+    Boolean(selectedDriveId) &&
+    board != null &&
+    (rounds.length === 0 || rounds.every((round) => (round.panels || []).length === 0))
+
+  let drivesBody
+  if (drivesMeta.loading) {
+    drivesBody = <LoadingState text="Loading drives..." />
+  } else if (drivesMeta.error) {
+    drivesBody = (
+      <Alert tone="error" title="Could not load drives">
+        <p>{drivesMeta.error}</p>
+      </Alert>
+    )
+  } else if (driveOptions.length === 0 && usesAssignments) {
+    drivesBody = (
+      <EmptyState title="Nothing here yet" message="You are not assigned to any drive that is in progress yet" />
+    )
+  } else if (driveOptions.length === 0) {
+    drivesBody = (
+      <EmptyState title="Nothing here yet" message="No drives are in progress right now." />
+    )
+  } else {
+    drivesBody = (
+      <div className="flex flex-col gap-3">
+        <Select
+          label="Drive"
+          options={driveOptions}
+          placeholder="Select a drive"
+          value={selectValue}
+          onChange={(event) => selectDrive(event.target.value)}
+        />
+        {drivesMeta.truncated && (
+          <p className="text-sm text-gray-600">Showing the first {drivesMeta.shown} drives</p>
+        )}
+      </div>
+    )
+  }
+
+  let boardBody = null
+  if (selectedDriveId) {
+    if (board == null && !boardError) {
+      boardBody = <LoadingState text="Loading queue..." />
+    } else if (boardError) {
+      boardBody = (
+        <Alert tone="error" title="Could not load the queue">
+          <p>{boardError}</p>
+          <Button variant="secondary" size="sm" className="mt-3 w-full md:w-auto" onClick={refresh}>
+            Retry
+          </Button>
+        </Alert>
+      )
+    } else if (boardEmpty) {
+      boardBody = <EmptyState title="Nothing here yet" />
+    } else {
+      boardBody = (
+        <div className="flex flex-col gap-8">
+          {rounds.map((roundItem) => (
+            <RoundSection
+              key={roundItem.round?.id}
+              roundItem={roundItem}
+              isStaff={isStaff}
+              user={user}
+              busyEntryId={busyEntryId}
+              onStatus={handleStatus}
+              onRemove={openRemove}
+            />
+          ))}
+        </div>
+      )
+    }
+  }
+
+  return (
+    <>
+      <PageHeader
+        title={TITLE}
+        subtitle={
+          selectedDriveId && lastLoadedAt ? `Updated ${formatDateTime(lastLoadedAt)}` : undefined
+        }
+        actions={
+          selectedDriveId ? (
+            <Button variant="secondary" onClick={refresh} className="w-full md:w-auto">
+              Refresh
+            </Button>
+          ) : undefined
+        }
+      />
+
+      <Card className="mb-6">{drivesBody}</Card>
+
+      {selectedDriveId && (
+        <>
+          {visibleActionError && (
+            <Alert tone="error" className="mb-4">
+              {visibleActionError}
+            </Alert>
+          )}
+          {bgError && (
+            <Alert tone="warning" className="mb-4">
+              Could not refresh. Showing the last loaded board. {bgError}
+            </Alert>
+          )}
+          {board?.truncated && (
+            <Alert tone="warning" className="mb-4">
+              Only the first 1000 entries are shown
+            </Alert>
+          )}
+          {boardBody}
+        </>
+      )}
+
+      {removeEntry && (
+        <RemoveEntryDialog
+          entry={removeEntry}
+          onClose={() => setRemoveTarget(null)}
+          onRemoved={handleRemoved}
+        />
+      )}
+    </>
+  )
+}

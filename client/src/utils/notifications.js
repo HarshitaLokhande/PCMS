@@ -5,18 +5,25 @@ const MAX_SHOWN_COUNT = 99
 
 const idText = (value) => (typeof value === 'string' && value.trim() !== '' ? value.trim() : null)
 
-// D130 / D179 / D184: where a notification leads, or null. Only pages the role may open are returned.
+// D130 / D179 / D184 / D214: where a notification leads, or null. Only pages the role may open are returned.
 export function notificationTarget(notification, role) {
   const data = notification?.data ?? {}
   const offerId = idText(data.offerId)
   const applicationId = idText(data.applicationId)
   const driveId = idText(data.driveId)
+  const type = notification?.type
 
   let path = null
   // D184: checked before driveId; debarment_set payloads also carry a driveId.
-  if (notification?.type === 'debarment_set') {
+  if (type === 'debarment_set') {
     if (REVIEW_ROLES.includes(role)) path = '/debarments'
     else if (role === 'student') path = '/applications'
+  } else if (role === 'student' && (type === 'interview_scheduled' || type === 'queue_status')) {
+    // D214: checked before driveId; these payloads also carry a driveId.
+    path = '/interview-status'
+  } else if (role === 'volunteer' && type === 'assignment') {
+    // D214: checked before driveId; assignment payloads also carry a driveId.
+    path = '/queue'
   } else if (offerId && role === 'student') path = '/offers'
   else if (applicationId && role === 'student') path = '/applications'
   else if (driveId) path = `/drives/${encodeURIComponent(driveId)}`
