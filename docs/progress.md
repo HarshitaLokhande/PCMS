@@ -142,3 +142,18 @@ Known gaps: no real-time yet (Day 8 adds Socket.io; until then the boards refetc
 cannot be reordered (only remove and add again); a queue Absent changes only the queue, no-show uses the Day 6 round
 attendance; a Day 5 and Day 6 end-to-end live run is still outstanding (planned after Day 8); emails (Day 9).
 Next: Day 8 (Socket.io with database first, full deployment, live scenario run).
+
+## Day 8 (real-time): DONE
+Server: Socket.io with the same token check as REST (token only in the handshake auth, HS256, expiry timer, identical
+refusals), rooms drive, panel and user with strict join rules (volunteers only their own panels, students nothing),
+join caps and a flood limit, 10 KB message limit, CORS from CLIENT_URL; events queue:updated, panel:updated and
+notification:new are sent only after the saved, audited action and carry ids and a status word only; rooms and sockets
+are removed when an assignment ends, a volunteer is removed from a panel or an account is deactivated.
+Client: one socket per login (closed while the tab is hidden), reference-counted room hook, live Queue board, live
+interview status, live notification bell and live Interviews section on the drive page; polling stays as the fallback
+(60 seconds connected, 15 seconds otherwise; the student page always 15 seconds).
+Tests: 46 server suites, 1511 tests, all passing. Client build and lint pass. Decisions D216 to D228 in decisions.md.
+Known gaps: one server instance only (no adapter); Render free sleep drops sockets and clients reconnect and refetch;
+the end-to-end live scenario run (apply, shortlist, interview, offer, debarment) and the live two-device queue test are
+still to be done before the viva; emails and analytics (Day 9).
+Next: Day 9 (analytics, email, audit viewer).
