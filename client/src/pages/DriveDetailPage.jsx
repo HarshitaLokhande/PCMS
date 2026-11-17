@@ -5,6 +5,7 @@ import { getEligibility } from '../api/applications.js'
 import { getDrive } from '../api/drives.js'
 import { listProgrammes } from '../api/org.js'
 import { listPolicy } from '../api/policy.js'
+import DriveAssignmentsCard from '../components/assignments/DriveAssignmentsCard.jsx'
 import DriveActions from '../components/drives/DriveActions.jsx'
 import DriveApplicantsCard from '../components/drives/DriveApplicantsCard.jsx'
 import DriveOffersCard from '../components/drives/DriveOffersCard.jsx'
@@ -388,6 +389,8 @@ export default function DriveDetailPage() {
         {isStaff && (
           <DriveOffersCard key={`offers-${id}`} drive={drive} onDriveReload={reloadDrive} />
         )}
+
+        {isStaff && <DriveAssignmentsCard key={`assignments-${id}`} drive={drive} user={user} />}
 
         <div>
           <BackLink />

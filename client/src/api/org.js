@@ -13,3 +13,8 @@ export async function listDepartments(options) {
   const { data, meta } = await api.get('/org/departments', options)
   return { items: data ?? [], meta }
 }
+
+export async function listCategories(options) {
+  const { data, meta } = await api.get('/org/categories', options)
+  return { items: data ?? [], meta }
+}

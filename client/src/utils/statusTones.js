@@ -144,6 +144,19 @@ export function debarmentStatusTone(status) {
   return DEBARMENT_STATUSES[status]?.tone ?? 'grey'
 }
 
+// D207: assignment Active / Inactive and function badges.
+export function assignmentActiveLabel(active) {
+  return active === true ? 'Active' : 'Inactive'
+}
+
+export function assignmentActiveTone(active) {
+  return active === true ? 'green' : 'grey'
+}
+
+export function assignmentFunctionTone() {
+  return 'grey'
+}
+
 // D130 / D131: application_received and result are green or amber from their plain text.
 // D179: offer_choice_deadline and offer_fallback_applied are always amber.
 // D184: debarment_set is always amber.
