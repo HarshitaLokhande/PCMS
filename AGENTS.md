@@ -20,7 +20,7 @@ If two documents disagree, or a document disagrees with these instructions, stop
 
 Backend: Node.js, Express, MongoDB with Mongoose, Zod, Socket.io, Nodemailer, node-cron, pdf-parse, multer (memory storage), bcryptjs, jsonwebtoken, helmet, express-rate-limit, Jest and Supertest, cors, dotenv, mongodb-memory-server, nodemon, cross-env, csv-parse.
 Frontend: React with Vite (JavaScript), Tailwind CSS, react-router-dom, Recharts. Socket.io client comes on Day 8.
-Do not add other frameworks or libraries without asking.
+Do not add other frameworks or libraries without asking.Real-time: socket.io on the server (installed) and socket.io-client on the client (added on Day 8) and as a server devDependency for the socket tests only. Both use the same major version.
 
 ## Folder layout
 

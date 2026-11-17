@@ -12,8 +12,10 @@ try {
 const app = require('./src/app');
 const { connectDB, disconnectDB } = require('./src/config/db');
 const { startJobs, stopJobs } = require('./src/jobs/registrationCloseJob');
+const { initSocket } = require('./src/sockets/socketServer');
+const { setIo } = require('./src/sockets/ioRegistry');
 
-function handleShutdown(server) {
+function handleShutdown(server, io) {
   let shuttingDown = false;
   return async (signal) => {
     if (shuttingDown) return;
@@ -21,7 +23,13 @@ function handleShutdown(server) {
     logger.info(`${signal} received, shutting down`);
     try {
       await stopJobs();
-      await new Promise((resolve) => server.close(() => resolve()));
+      if (io) {
+        await new Promise((resolve) => {
+          io.close(() => resolve());
+        });
+      } else {
+        await new Promise((resolve) => server.close(() => resolve()));
+      }
       await disconnectDB();
       process.exit(0);
     } catch (err) {
@@ -40,6 +48,9 @@ async function start() {
   }
 
   const server = http.createServer(app);
+  const io = initSocket(server);
+  setIo(io);
+
   server.on('error', (err) => {
     logger.error(`HTTP server error: ${err.message}`);
     process.exit(1);
@@ -49,7 +60,7 @@ async function start() {
     startJobs();
   });
 
-  const shutdown = handleShutdown(server);
+  const shutdown = handleShutdown(server, io);
   process.once('SIGTERM', shutdown);
   process.once('SIGINT', shutdown);
 }
