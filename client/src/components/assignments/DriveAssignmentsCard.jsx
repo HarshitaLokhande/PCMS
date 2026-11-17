@@ -3,10 +3,14 @@ import { errorMessage } from '../../api/client.js'
 import { listAssignments, listMyAssignments } from '../../api/assignments.js'
 import { listCategories, listDepartments, listProgrammes } from '../../api/org.js'
 import {
+  assignedByLabel,
   canAssign,
   canChangeAssignment,
   functionLabel,
+  groupAssignmentPage,
+  managedByLabel,
   scopeSummary,
+  showsManagedBy,
 } from '../../utils/assignmentRights.js'
 import {
   assignmentActiveLabel,
@@ -49,7 +53,18 @@ function FunctionBadges({ functions = [] }) {
   )
 }
 
-function AssignmentActions({ assignment, canChange, onEdit, onActive, stacked = false, disabled = false }) {
+function AssignmentActions({
+  assignment,
+  canChange,
+  managedBy,
+  onEdit,
+  onActive,
+  stacked = false,
+  disabled = false,
+}) {
+  if (managedBy) {
+    return <span className="text-sm break-words whitespace-normal text-gray-500">Managed by {managedBy}</span>
+  }
   if (!canChange) return <span className="text-sm text-gray-500">-</span>
 
   const name = assignment.user?.name || 'person'
@@ -83,7 +98,16 @@ function AssignmentActions({ assignment, canChange, onEdit, onActive, stacked = 
   )
 }
 
-function AssignmentCard({ assignment, summary, canChange, onEdit, onActive, actionsDisabled }) {
+function AssignmentCard({
+  assignment,
+  summary,
+  assignedBy,
+  canChange,
+  managedBy,
+  onEdit,
+  onActive,
+  actionsDisabled,
+}) {
   return (
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -106,11 +130,16 @@ function AssignmentCard({ assignment, summary, canChange, onEdit, onActive, acti
           <dt className="text-sm text-gray-600">Scope</dt>
           <dd className="mt-0.5 text-base break-words text-gray-900">{summary}</dd>
         </div>
+        <div>
+          <dt className="sr-only">Assigned by</dt>
+          <dd className="text-sm break-words text-gray-600">Assigned by {assignedBy}</dd>
+        </div>
       </dl>
       <div className="mt-4">
         <AssignmentActions
           assignment={assignment}
           canChange={canChange}
+          managedBy={managedBy}
           onEdit={onEdit}
           onActive={onActive}
           stacked
@@ -121,9 +150,10 @@ function AssignmentCard({ assignment, summary, canChange, onEdit, onActive, acti
   )
 }
 
-// D207: assignments for this drive. Admin, PO and coordinator; every drive status; read-only when Completed.
+// D207 / D209: assignments for this drive. Admin, PO and coordinator; every drive status; read-only when Completed.
 export default function DriveAssignmentsCard({ drive, user }) {
   const driveId = drive?.id
+  const viewerId = user?.id ?? user?._id
   const visible = SECTION_ROLES.has(user?.role)
   const loadsOrg = ORG_ROLES.has(user?.role)
   const readOnly = drive?.status === 'Completed'
@@ -214,10 +244,27 @@ export default function DriveAssignmentsCard({ drive, user }) {
   const myAssignmentForDrive = user?.role === 'coordinator' ? mine.assignment : null
   const showAssign = !readOnly && canAssign(user, drive, myAssignmentForDrive)
 
+  const groups = useMemo(
+    () => groupAssignmentPage(result.items, viewerId),
+    [result.items, viewerId]
+  )
+
   if (!visible) return null
 
   const loading = result.key !== listKey
   const mineLoading = user?.role === 'coordinator' && mine.key !== mineKey
+  const pageLimit = result.meta?.limit ?? PAGE_SIZE
+  const pageTotal = result.meta?.total ?? 0
+  const showPageGroupNote = pageTotal > pageLimit
+
+  function actionProps(assignment) {
+    const canChange = !readOnly && canChangeAssignment(user, drive, assignment, myAssignmentForDrive)
+    const managedBy =
+      !canChange && showsManagedBy(user, drive, assignment, myAssignmentForDrive)
+        ? managedByLabel(assignment)
+        : null
+    return { canChange, managedBy }
+  }
 
   async function reloadSection() {
     setBusyReload(true)
@@ -286,6 +333,15 @@ export default function DriveAssignmentsCard({ drive, user }) {
       ),
     },
     {
+      key: 'assignedBy',
+      header: 'Assigned by',
+      render: (row) => (
+        <p className="w-36 break-words whitespace-normal text-gray-900">
+          {assignedByLabel(row.assignedBy, viewerId)}
+        </p>
+      ),
+    },
+    {
       key: 'status',
       header: 'Status',
       render: (row) => (
@@ -295,15 +351,19 @@ export default function DriveAssignmentsCard({ drive, user }) {
     {
       key: 'actions',
       header: 'Actions',
-      render: (row) => (
-        <AssignmentActions
-          assignment={row}
-          canChange={!readOnly && canChangeAssignment(user, drive, row, myAssignmentForDrive)}
-          onEdit={openEdit}
-          onActive={openActive}
-          disabled={busyReload || mineLoading}
-        />
-      ),
+      render: (row) => {
+        const { canChange, managedBy } = actionProps(row)
+        return (
+          <AssignmentActions
+            assignment={row}
+            canChange={canChange}
+            managedBy={managedBy}
+            onEdit={openEdit}
+            onActive={openActive}
+            disabled={busyReload || mineLoading}
+          />
+        )
+      },
     },
   ]
 
@@ -328,28 +388,43 @@ export default function DriveAssignmentsCard({ drive, user }) {
     body = <EmptyState title="Nothing here yet" message="Assignments for this drive will show up here." />
   } else {
     body = (
-      <div className="flex flex-col gap-4">
-        <ul aria-label="Assignments" className="grid grid-cols-1 gap-4 md:hidden">
-          {result.items.map((row) => (
-            <li key={row.id} className="min-w-0">
-              <AssignmentCard
-                assignment={row}
-                summary={scopeSummary(row.scope, lookups)}
-                canChange={!readOnly && canChangeAssignment(user, drive, row, myAssignmentForDrive)}
-                onEdit={openEdit}
-                onActive={openActive}
-                actionsDisabled={busyReload || mineLoading}
-              />
+      <div className="flex min-w-0 flex-col gap-4">
+        <ul aria-label="Assignments" className="grid grid-cols-1 gap-6 md:hidden">
+          {groups.map((group) => (
+            <li key={group.key} className="min-w-0">
+              <h3 className="mb-3 text-base font-semibold break-words text-gray-900">{group.title}</h3>
+              <ul className="grid grid-cols-1 gap-4">
+                {group.rows.map((row) => {
+                  const { canChange, managedBy } = actionProps(row)
+                  return (
+                    <li key={row.id} className="min-w-0">
+                      <AssignmentCard
+                        assignment={row}
+                        summary={scopeSummary(row.scope, lookups)}
+                        assignedBy={assignedByLabel(row.assignedBy, viewerId)}
+                        canChange={canChange}
+                        managedBy={managedBy}
+                        onEdit={openEdit}
+                        onActive={openActive}
+                        actionsDisabled={busyReload || mineLoading}
+                      />
+                    </li>
+                  )
+                })}
+              </ul>
             </li>
           ))}
         </ul>
-        <div className="hidden md:block">
-          <Table label="Assignments" columns={columns} rows={result.items} rowKey="id" />
+        <div className="hidden min-w-0 md:block">
+          <Table label="Assignments" columns={columns} groups={groups} rowKey="id" />
         </div>
+        {showPageGroupNote && (
+          <p className="text-sm break-words text-gray-600">Groups show the rows of this page only</p>
+        )}
         <Pagination
           page={result.meta?.page ?? page}
-          limit={result.meta?.limit ?? PAGE_SIZE}
-          total={result.meta?.total ?? 0}
+          limit={pageLimit}
+          total={pageTotal}
           onPageChange={setPage}
           label="Assignments pagination"
         />

@@ -906,6 +906,100 @@ describe('PATCH /api/assignments/:id', () => {
       categoryId: String(catX._id),
     });
   });
+
+  // D210: manage/ownership before assignee state — forbidden callers get 403, not 400, for inactive assignees.
+  it('out-of-scope PO and unassigned coordinator get 403 (not 400) when the assignee is inactive', async () => {
+    const foreignDrive = await createDeptDrive(deptB, progBX);
+    const inactiveVol = await createUser({
+      role: 'volunteer',
+      departmentId: deptB._id,
+      categoryId: catX._id,
+      active: false,
+    });
+    const unassignedCoord = await createUser({ role: 'coordinator', departmentId: deptA._id });
+    const assignment = await CoordinatorAssignment.create(
+      buildCoordinatorAssignment({
+        userId: inactiveVol._id,
+        driveId: foreignDrive._id,
+        functions: ['interview_rooms'],
+        assignedBy: admin._id,
+      })
+    );
+
+    const poRes = await patch(po, assignment._id, { functions: ['assessment'] });
+    expect(poRes.status).toBe(403);
+
+    const coordRes = await patch(unassignedCoord, assignment._id, { active: false });
+    expect(coordRes.status).toBe(403);
+  });
+
+  // D210: { active: false } alone may switch off a stale assignment; other changes stay 400.
+  it('admin and managing PO may deactivate an inactive assignee; other changes are 400', async () => {
+    const drive = await createDeptDrive(deptA, progAX);
+    const inactiveVol = await createUser({
+      role: 'volunteer',
+      departmentId: deptA._id,
+      categoryId: catX._id,
+      active: false,
+    });
+    const adminRow = await CoordinatorAssignment.create(
+      buildCoordinatorAssignment({
+        userId: inactiveVol._id,
+        driveId: drive._id,
+        functions: ['interview_rooms'],
+        scope: { departmentId: deptA._id, categoryId: catX._id },
+        assignedBy: admin._id,
+      })
+    );
+    const poInactive = await createUser({
+      role: 'volunteer',
+      departmentId: deptA._id,
+      categoryId: catX._id,
+      active: false,
+    });
+    const poRow = await CoordinatorAssignment.create(
+      buildCoordinatorAssignment({
+        userId: poInactive._id,
+        driveId: drive._id,
+        functions: ['interview_rooms'],
+        scope: { departmentId: deptA._id, categoryId: catX._id },
+        assignedBy: admin._id,
+      })
+    );
+
+    const adminOff = await patch(admin, adminRow._id, { active: false });
+    expect(adminOff.status).toBe(200);
+    expect(adminOff.body.data.active).toBe(false);
+    expect((await patch(admin, adminRow._id, { active: true })).status).toBe(400);
+    expect((await patch(admin, adminRow._id, { functions: ['assessment'] })).status).toBe(400);
+
+    const poOff = await patch(po, poRow._id, { active: false });
+    expect(poOff.status).toBe(200);
+    expect(poOff.body.data.active).toBe(false);
+    expect((await patch(po, poRow._id, { active: true })).status).toBe(400);
+    expect((await patch(po, poRow._id, { functions: ['assessment'] })).status).toBe(400);
+  });
+
+  // D210: role no longer coordinator/volunteer — deactivate still works; other edits are 400.
+  it('deactivates when the assignee became a student; other changes are 400', async () => {
+    const drive = await createDrive();
+    const volunteer = await createUser({
+      role: 'volunteer',
+      departmentId: deptA._id,
+      categoryId: catX._id,
+    });
+    const created = await post(admin, createBody(volunteer._id, drive._id));
+    expect(created.status).toBe(201);
+
+    volunteer.role = 'student';
+    await volunteer.save();
+
+    const off = await patch(admin, created.body.data.id, { active: false });
+    expect(off.status).toBe(200);
+    expect(off.body.data.active).toBe(false);
+    expect((await patch(admin, created.body.data.id, { active: true })).status).toBe(400);
+    expect((await patch(admin, created.body.data.id, { functions: ['assessment'] })).status).toBe(400);
+  });
 });
 
 describe('assignment notification text', () => {
@@ -1084,5 +1178,309 @@ describe('GET /api/assignments lists', () => {
 
     // /mine must not be treated as an ObjectId param route.
     expect((await request(app).get('/api/assignments/mine').set(authHeader(volunteer))).status).toBe(200);
+  });
+});
+
+// D209: ownership of volunteer assignments and assignedBy { id, name } on list items.
+describe('assignment ownership and assignedBy (D209)', () => {
+  const seedTwoCoordsAndVolunteer = async () => {
+    const drive = await createDrive();
+    const [coord1, coord2, volunteer] = await Promise.all([
+      createUser({ role: 'coordinator', departmentId: deptA._id, name: 'Coord One' }),
+      createUser({ role: 'coordinator', departmentId: deptA._id, name: 'Coord Two' }),
+      createUser({
+        role: 'volunteer',
+        departmentId: deptA._id,
+        categoryId: catX._id,
+        name: 'Vol Owned',
+      }),
+    ]);
+    await Promise.all([
+      CoordinatorAssignment.create(
+        buildCoordinatorAssignment({
+          userId: coord1._id,
+          driveId: drive._id,
+          functions: ['interview_rooms', 'assessment'],
+          scope: { departmentId: deptA._id, categoryId: catX._id },
+          assignedBy: admin._id,
+        })
+      ),
+      CoordinatorAssignment.create(
+        buildCoordinatorAssignment({
+          userId: coord2._id,
+          driveId: drive._id,
+          functions: ['interview_rooms', 'assessment'],
+          scope: { departmentId: deptA._id, categoryId: catX._id },
+          assignedBy: admin._id,
+        })
+      ),
+    ]);
+    return { drive, coord1, coord2, volunteer };
+  };
+
+  it('coord2 cannot edit or deactivate coord1 volunteer assignment; coord1 can edit, deactivate and reactivate', async () => {
+    const { drive, coord1, coord2, volunteer } = await seedTwoCoordsAndVolunteer();
+    const created = await post(
+      coord1,
+      createBody(volunteer._id, drive._id, {
+        functions: ['interview_rooms'],
+        scope: { departmentId: String(deptA._id), categoryId: String(catX._id) },
+      })
+    );
+    expect(created.status).toBe(201);
+    const id = created.body.data.id;
+
+    const editDenied = await patch(coord2, id, { functions: ['interview_rooms', 'assessment'] });
+    expect(editDenied.status).toBe(403);
+    expect(editDenied.body.message).toBe('You can change only assignments you made');
+
+    const deactivateDenied = await patch(coord2, id, { active: false });
+    expect(deactivateDenied.status).toBe(403);
+    expect(deactivateDenied.body.message).toBe('You can change only assignments you made');
+
+    const edited = await patch(coord1, id, { functions: ['interview_rooms', 'assessment'] });
+    expect(edited.status).toBe(200);
+    expect(edited.body.data.functions).toEqual(['interview_rooms', 'assessment']);
+    expect(typeof edited.body.data.assignedBy).toBe('string');
+
+    const off = await patch(coord1, id, { active: false });
+    expect(off.status).toBe(200);
+    expect(off.body.data.active).toBe(false);
+
+    const on = await patch(coord1, id, { active: true });
+    expect(on.status).toBe(200);
+    expect(on.body.data.active).toBe(true);
+  });
+
+  it('admin and a PO who can manage the volunteer may edit coord1 volunteer assignment', async () => {
+    const { drive, coord1, volunteer } = await seedTwoCoordsAndVolunteer();
+    const created = await post(
+      coord1,
+      createBody(volunteer._id, drive._id, {
+        functions: ['interview_rooms'],
+        scope: { departmentId: String(deptA._id), categoryId: String(catX._id) },
+      })
+    );
+    expect(created.status).toBe(201);
+    const id = created.body.data.id;
+
+    const adminEdit = await patch(admin, id, { functions: ['interview_rooms', 'assessment'] });
+    expect(adminEdit.status).toBe(200);
+
+    const poEdit = await patch(po, id, { functions: ['interview_rooms'] });
+    expect(poEdit.status).toBe(200);
+    expect(typeof poEdit.body.data.assignedBy).toBe('string');
+  });
+
+  it('coord2 create for the same volunteer is 409 and the volunteer is absent from candidates', async () => {
+    const { drive, coord1, coord2, volunteer } = await seedTwoCoordsAndVolunteer();
+    const created = await post(
+      coord1,
+      createBody(volunteer._id, drive._id, { functions: ['interview_rooms'] })
+    );
+    expect(created.status).toBe(201);
+
+    const duplicate = await post(
+      coord2,
+      createBody(volunteer._id, drive._id, { functions: ['assessment'] })
+    );
+    expect(duplicate.status).toBe(409);
+
+    const candidates = await request(app)
+      .get('/api/assignments/candidates')
+      .query({ driveId: String(drive._id) })
+      .set(authHeader(coord2));
+    expect(candidates.status).toBe(200);
+    expect(candidates.body.data.items.every((row) => String(row.id) !== String(volunteer._id))).toBe(
+      true
+    );
+  });
+
+  it('a coordinator whose own assignment was deactivated cannot edit the volunteer they assigned', async () => {
+    const { drive, coord1, volunteer } = await seedTwoCoordsAndVolunteer();
+    const created = await post(
+      coord1,
+      createBody(volunteer._id, drive._id, {
+        functions: ['interview_rooms'],
+        scope: { departmentId: String(deptA._id), categoryId: String(catX._id) },
+      })
+    );
+    expect(created.status).toBe(201);
+
+    const own = await CoordinatorAssignment.findOne({ userId: coord1._id, driveId: drive._id });
+    const deactivated = await patch(admin, own._id, { active: false });
+    expect(deactivated.status).toBe(200);
+
+    const denied = await patch(coord1, created.body.data.id, { functions: ['assessment'] });
+    expect(denied.status).toBe(403);
+    expect(denied.body.message).toMatch(/outside your scope/i);
+  });
+
+  it('list items carry assignedBy { id, name }; deleted assigner gives name null; User.find count does not grow with rows', async () => {
+    const drive = await createDrive();
+    const [coord1, coord2, volunteer, otherVol] = await Promise.all([
+      createUser({ role: 'coordinator', departmentId: deptA._id, name: 'Assigner Coord' }),
+      createUser({ role: 'coordinator', departmentId: deptA._id, name: 'Viewer Coord' }),
+      createUser({
+        role: 'volunteer',
+        departmentId: deptA._id,
+        categoryId: catX._id,
+        name: 'Vol By Coord',
+      }),
+      createUser({
+        role: 'volunteer',
+        departmentId: deptA._id,
+        categoryId: catX._id,
+        name: 'Vol By Admin',
+      }),
+    ]);
+    await Promise.all([
+      CoordinatorAssignment.create(
+        buildCoordinatorAssignment({
+          userId: coord1._id,
+          driveId: drive._id,
+          functions: ['interview_rooms', 'assessment'],
+          scope: { departmentId: deptA._id, categoryId: catX._id },
+          assignedBy: admin._id,
+        })
+      ),
+      CoordinatorAssignment.create(
+        buildCoordinatorAssignment({
+          userId: coord2._id,
+          driveId: drive._id,
+          functions: ['interview_rooms'],
+          scope: { departmentId: deptA._id, categoryId: catX._id },
+          assignedBy: admin._id,
+        })
+      ),
+    ]);
+
+    const byCoord = await post(
+      coord1,
+      createBody(volunteer._id, drive._id, { functions: ['interview_rooms'] })
+    );
+    expect(byCoord.status).toBe(201);
+    const byAdmin = await post(admin, createBody(otherVol._id, drive._id, { functions: ['assessment'] }));
+    expect(byAdmin.status).toBe(201);
+
+    const listed = await list(admin, { driveId: String(drive._id), limit: 50 });
+    expect(listed.status).toBe(200);
+    const adminMade = listed.body.data.find((row) => String(row.id) === byAdmin.body.data.id);
+    const coordMade = listed.body.data.find((row) => String(row.id) === byCoord.body.data.id);
+    expect(adminMade.assignedBy).toEqual({ id: String(admin._id), name: admin.name });
+    expect(coordMade.assignedBy).toEqual({ id: String(coord1._id), name: 'Assigner Coord' });
+
+    const coord2List = await list(coord2, { driveId: String(drive._id) });
+    expect(coord2List.status).toBe(200);
+    const seen = coord2List.body.data.find((row) => String(row.id) === byCoord.body.data.id);
+    expect(seen).toBeTruthy();
+    expect(seen.assignedBy).toEqual({ id: String(coord1._id), name: 'Assigner Coord' });
+
+    const goneAssigner = await createUser({
+      role: 'admin',
+      name: 'Gone Assigner',
+    });
+    const orphanVol = await createUser({
+      role: 'volunteer',
+      departmentId: deptA._id,
+      categoryId: catX._id,
+      name: 'Orphan Vol',
+    });
+    const orphan = await CoordinatorAssignment.create(
+      buildCoordinatorAssignment({
+        userId: orphanVol._id,
+        driveId: drive._id,
+        functions: ['movement_attendance'],
+        assignedBy: goneAssigner._id,
+      })
+    );
+    await User.deleteOne({ _id: goneAssigner._id });
+
+    const afterDelete = await list(admin, { driveId: String(drive._id), userId: String(orphanVol._id) });
+    expect(afterDelete.status).toBe(200);
+    expect(afterDelete.body.data).toHaveLength(1);
+    expect(afterDelete.body.data[0].assignedBy).toEqual({
+      id: String(goneAssigner._id),
+      name: null,
+    });
+    expect(String(afterDelete.body.data[0].id)).toBe(String(orphan._id));
+
+    const manyDrive = await createDrive({ roleTitle: 'Bulk List' });
+    const volunteers = await Promise.all(
+      Array.from({ length: 20 }, (_, i) =>
+        createUser({
+          role: 'volunteer',
+          departmentId: deptA._id,
+          categoryId: catX._id,
+          name: `Bulk Vol ${i}`,
+        })
+      )
+    );
+    await CoordinatorAssignment.insertMany(
+      volunteers.map((vol) =>
+        buildCoordinatorAssignment({
+          userId: vol._id,
+          driveId: manyDrive._id,
+          functions: ['interview_rooms'],
+          assignedBy: admin._id,
+        })
+      )
+    );
+
+    const countUserFinds = async () => {
+      const spy = jest.spyOn(User, 'find');
+      try {
+        const res = await list(admin, { driveId: String(manyDrive._id), limit: 50 });
+        expect(res.status).toBe(200);
+        expect(res.body.data).toHaveLength(20);
+        return spy.mock.calls.length;
+      } finally {
+        spy.mockRestore();
+      }
+    };
+    const forTwenty = await countUserFinds();
+
+    await CoordinatorAssignment.deleteMany({ driveId: manyDrive._id });
+    await CoordinatorAssignment.create(
+      buildCoordinatorAssignment({
+        userId: volunteers[0]._id,
+        driveId: manyDrive._id,
+        functions: ['interview_rooms'],
+        assignedBy: admin._id,
+      })
+    );
+    const spyOne = jest.spyOn(User, 'find');
+    let forOne;
+    try {
+      const res = await list(admin, { driveId: String(manyDrive._id), limit: 50 });
+      expect(res.status).toBe(200);
+      expect(res.body.data).toHaveLength(1);
+      forOne = spyOne.mock.calls.length;
+    } finally {
+      spyOne.mockRestore();
+    }
+    expect(forTwenty).toBe(forOne);
+  });
+
+  it('/mine, create and update answers keep assignedBy as the raw id', async () => {
+    const drive = await createDrive();
+    const volunteer = await createUser({
+      role: 'volunteer',
+      departmentId: deptA._id,
+      categoryId: catX._id,
+    });
+    const created = await post(admin, createBody(volunteer._id, drive._id));
+    expect(created.status).toBe(201);
+    expect(created.body.data.assignedBy).toBe(String(admin._id));
+    expect(typeof created.body.data.assignedBy).toBe('string');
+
+    const updated = await patch(admin, created.body.data.id, { functions: ['assessment'] });
+    expect(updated.status).toBe(200);
+    expect(updated.body.data.assignedBy).toBe(String(admin._id));
+
+    const mine = await listMine(volunteer);
+    expect(mine.status).toBe(200);
+    expect(mine.body.data[0].assignedBy).toBe(String(admin._id));
+    expect(mine.body.data[0].assignedBy).not.toEqual(expect.objectContaining({ id: expect.anything() }));
   });
 });

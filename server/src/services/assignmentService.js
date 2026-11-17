@@ -24,6 +24,7 @@ const RELOAD_MESSAGE = 'The assignment changed while you were editing it. Reload
 const COMPLETED_DRIVE = 'This drive is completed, so assignments cannot be changed';
 const SELF_ASSIGN = 'You cannot assign yourself';
 const SELF_EDIT = 'You cannot change your own assignment';
+const OWNERSHIP_ONLY = 'You can change only assignments you made';
 const BAD_ASSIGNEE = 'Assignee must be an active coordinator or volunteer';
 const SCOPE_REQUIRED = 'A coordinator assignment needs a scope with a department, category or programme';
 
@@ -355,20 +356,30 @@ async function updateAssignment({ user, id, body, now: _now = new Date() }) {
   const assignment = await loadAssignmentOrDeny(user, id);
   if (sameId(assignment.userId, user.id)) throw forbidden(SELF_EDIT);
 
+  // D210: load assignee without failing on active/role; missing user still 404/403 via loadAssignee.
   const assignee = await loadAssignee(user, assignment.userId);
-  if (assignee.active !== true || !ASSIGNEE_ROLES.has(assignee.role)) {
-    throw badRequest(BAD_ASSIGNEE);
-  }
 
   const drive = await loadDriveOrDeny(user, assignment.driveId);
   // D206: manage right before Completed, so a forbidden caller never learns the status.
   if (!(await mayManageDrive(user, drive))) {
     throw forbidden('This drive is outside your scope');
   }
+  // D209: a coordinator may change only assignments they made (after drive access, before other checks).
+  if (user.role === 'coordinator' && !sameId(assignment.assignedBy, user.id)) {
+    throw forbidden(OWNERSHIP_ONLY);
+  }
   if (drive.status === 'Completed') throw conflict(COMPLETED_DRIVE);
 
   if (user.role === 'po' && !poMayManageStoredScope(user, assignment.scope)) {
     throw forbidden('This assignment is outside your scope');
+  }
+
+  // D210: assignee state after PO stored-scope; { active: false } alone may switch off a stale row.
+  const deactivateOnly =
+    body.active === false && body.functions === undefined && body.scope === undefined;
+  const assigneeUsable = assignee.active === true && ASSIGNEE_ROLES.has(assignee.role);
+  if (!deactivateOnly && !assigneeUsable) {
+    throw badRequest(BAD_ASSIGNEE);
   }
 
   const nextFunctions = body.functions !== undefined ? body.functions : assignment.functions;
@@ -382,16 +393,19 @@ async function updateAssignment({ user, id, body, now: _now = new Date() }) {
 
   if (body.scope !== undefined && assignee.role === 'coordinator') requireCoordinatorScope(nextScope);
 
-  const ownAssignment =
-    user.role === 'coordinator' ? await findActiveAssignment(user.id, drive._id) : null;
+  // Stale-assignee deactivate already passed drive/ownership/PO-scope; mayAssignUser would 403 on state.
+  if (assigneeUsable) {
+    const ownAssignment =
+      user.role === 'coordinator' ? await findActiveAssignment(user.id, drive._id) : null;
 
-  await assertCanManageAssignment(user, {
-    assignee,
-    drive,
-    functions: nextFunctions,
-    scope: nextScope,
-    ownAssignment,
-  });
+    await assertCanManageAssignment(user, {
+      assignee,
+      drive,
+      functions: nextFunctions,
+      scope: nextScope,
+      ownAssignment,
+    });
+  }
 
   const $set = {};
   const changedFields = [];
@@ -473,7 +487,16 @@ async function loadDriveSummaries(driveIds, { includeStatus = false } = {}) {
 
 async function enrichListItems(assignments) {
   if (assignments.length === 0) return [];
-  const userIds = [...new Set(assignments.map((row) => String(row.userId)))];
+  // Assignees and assigners in one User query (D209); never one find per row.
+  const userIds = [
+    ...new Set(
+      assignments.flatMap((row) => {
+        const ids = [String(row.userId)];
+        if (row.assignedBy != null && row.assignedBy !== '') ids.push(String(row.assignedBy));
+        return ids;
+      })
+    ),
+  ];
   const driveIds = [...new Set(assignments.map((row) => String(row.driveId)))];
   const [users, driveById] = await Promise.all([
     User.find({ _id: { $in: userIds } })
@@ -484,8 +507,14 @@ async function enrichListItems(assignments) {
   const userById = new Map(users.map((row) => [String(row._id), row]));
   return assignments.map((row) => {
     const person = userById.get(String(row.userId));
+    const assigner = row.assignedBy != null ? userById.get(String(row.assignedBy)) : null;
     return {
       ...toAssignmentDto(row),
+      // List-only shape: assignedBy { id, name }; create/update/mine keep the raw id from toAssignmentDto.
+      assignedBy: {
+        id: row.assignedBy,
+        name: assigner ? assigner.name : null,
+      },
       user: person ? { name: person.name, role: person.role } : { name: null, role: null },
       drive: driveById.get(String(row.driveId)) || {
         id: row.driveId,
