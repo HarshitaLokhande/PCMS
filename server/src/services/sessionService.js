@@ -76,4 +76,9 @@ function getActiveSessionForBatch(batch) {
   return Session.findOne({ active: true, eligibleBatches: batch }).sort({ startDate: -1, _id: -1 }).lean();
 }
 
-module.exports = { listSessions, createSession, updateSession, getActiveSessionForBatch };
+// Same ordering as drive creation's default session (latest active start date).
+function getActiveSession() {
+  return Session.findOne({ active: true }).sort({ startDate: -1, _id: -1 }).lean();
+}
+
+module.exports = { listSessions, createSession, updateSession, getActiveSessionForBatch, getActiveSession };
