@@ -625,6 +625,35 @@ describe('POST /api/assignments completed drive and forbidden roles', () => {
     expect(res.status).toBe(409);
   });
 
+  // D206: mayManageDrive before Completed — out-of-scope callers get 403, not 409.
+  it('out-of-scope PO and unassigned coordinator get 403 on Completed create; managing PO still 409', async () => {
+    const foreignCompleted = await createDeptDrive(deptB, progBX, { status: 'Completed' });
+    const managedCompleted = await createDeptDrive(deptA, progAX, { status: 'Completed' });
+    const volunteerLocal = await createUser({
+      role: 'volunteer',
+      departmentId: deptA._id,
+      categoryId: catX._id,
+    });
+    const volunteerForeign = await createUser({
+      role: 'volunteer',
+      departmentId: deptB._id,
+      categoryId: catX._id,
+    });
+    const unassignedCoord = await createUser({ role: 'coordinator', departmentId: deptA._id });
+
+    const foreignRes = await post(po, createBody(volunteerForeign._id, foreignCompleted._id));
+    expect(foreignRes.status).toBe(403);
+    expect(foreignRes.body.message).toMatch(/outside your scope/i);
+
+    const coordRes = await post(unassignedCoord, createBody(volunteerLocal._id, foreignCompleted._id));
+    expect(coordRes.status).toBe(403);
+    expect(coordRes.body.message).toMatch(/outside your scope/i);
+
+    const managedRes = await post(po, createBody(volunteerLocal._id, managedCompleted._id));
+    expect(managedRes.status).toBe(409);
+    expect(managedRes.body.message).toMatch(/completed/i);
+  });
+
   it.each(['student', 'volunteer', 'training'])('%s gets 403 on every route', async (role) => {
     const drive = await createDrive();
     const volunteer = await createUser({ role: 'volunteer', departmentId: deptA._id });
@@ -767,6 +796,57 @@ describe('PATCH /api/assignments/:id', () => {
     expect((await patch(admin, missing, { active: false })).status).toBe(404);
     expect((await patch(po, missing, { active: false })).status).toBe(403);
     expect((await patch(coordinator, missing, { active: false })).status).toBe(403);
+  });
+
+  // D206: mayManageDrive before Completed — out-of-scope callers get 403, not 409.
+  it('out-of-scope PO and unassigned coordinator get 403 on Completed update; admin and managing PO get 409', async () => {
+    const foreignCompleted = await createDeptDrive(deptB, progBX, { status: 'Completed' });
+    const managedCompleted = await createDeptDrive(deptA, progAX, { status: 'Completed' });
+    const volunteerForeign = await createUser({
+      role: 'volunteer',
+      departmentId: deptB._id,
+      categoryId: catX._id,
+    });
+    const volunteerLocal = await createUser({
+      role: 'volunteer',
+      departmentId: deptA._id,
+      categoryId: catX._id,
+    });
+    const unassignedCoord = await createUser({ role: 'coordinator', departmentId: deptA._id });
+
+    const foreignAssignment = await CoordinatorAssignment.create(
+      buildCoordinatorAssignment({
+        userId: volunteerForeign._id,
+        driveId: foreignCompleted._id,
+        functions: ['interview_rooms'],
+        assignedBy: admin._id,
+      })
+    );
+    const managedAssignment = await CoordinatorAssignment.create(
+      buildCoordinatorAssignment({
+        userId: volunteerLocal._id,
+        driveId: managedCompleted._id,
+        functions: ['interview_rooms'],
+        scope: { departmentId: deptA._id, categoryId: catX._id },
+        assignedBy: admin._id,
+      })
+    );
+
+    const foreignRes = await patch(po, foreignAssignment._id, { active: false });
+    expect(foreignRes.status).toBe(403);
+    expect(foreignRes.body.message).toMatch(/outside your scope/i);
+
+    const coordRes = await patch(unassignedCoord, foreignAssignment._id, { active: false });
+    expect(coordRes.status).toBe(403);
+    expect(coordRes.body.message).toMatch(/outside your scope/i);
+
+    const adminRes = await patch(admin, managedAssignment._id, { active: false });
+    expect(adminRes.status).toBe(409);
+    expect(adminRes.body.message).toMatch(/completed/i);
+
+    const managedRes = await patch(po, managedAssignment._id, { active: false });
+    expect(managedRes.status).toBe(409);
+    expect(managedRes.body.message).toMatch(/completed/i);
   });
 
   // D197: PO may manage only assignments whose stored scope sits in the PO's department (and category).

@@ -290,6 +290,10 @@ async function createAssignment({ user, body, now: _now = new Date() }) {
   }
 
   const drive = await loadDriveOrDeny(user, body.driveId);
+  // D206: manage right before Completed, so a forbidden caller never learns the status.
+  if (!(await mayManageDrive(user, drive))) {
+    throw forbidden('This drive is outside your scope');
+  }
   if (drive.status === 'Completed') throw conflict(COMPLETED_DRIVE);
 
   const scope = await resolveCreateScope(user, body.scope, assignee.role);
@@ -357,6 +361,10 @@ async function updateAssignment({ user, id, body, now: _now = new Date() }) {
   }
 
   const drive = await loadDriveOrDeny(user, assignment.driveId);
+  // D206: manage right before Completed, so a forbidden caller never learns the status.
+  if (!(await mayManageDrive(user, drive))) {
+    throw forbidden('This drive is outside your scope');
+  }
   if (drive.status === 'Completed') throw conflict(COMPLETED_DRIVE);
 
   if (user.role === 'po' && !poMayManageStoredScope(user, assignment.scope)) {
@@ -617,16 +625,11 @@ async function listCandidates({ user, query }) {
   assertManager(user);
 
   const drive = await loadDriveOrDeny(user, query.driveId);
-  if (drive.status === 'Completed') throw conflict(COMPLETED_DRIVE);
-
-  // Same early empty list as listAssignments: a PO with no department cannot apply the dept rule.
-  if (user.role === 'po' && isEmptyId(user.departmentId)) {
-    return { items: [] };
-  }
-
+  // D206: manage right before Completed; a PO with no department gets this 403, not an empty list.
   if (!(await mayManageDrive(user, drive))) {
     throw forbidden('This drive is outside your scope');
   }
+  if (drive.status === 'Completed') throw conflict(COMPLETED_DRIVE);
 
   const roles = user.role === 'coordinator' ? ['volunteer'] : ['coordinator', 'volunteer'];
   const assignedIds = await CoordinatorAssignment.distinct('userId', {

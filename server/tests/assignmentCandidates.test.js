@@ -223,7 +223,8 @@ describe('GET /api/assignments/candidates admin', () => {
 });
 
 describe('GET /api/assignments/candidates PO', () => {
-  it('sees only own department and category; no department gives empty; unseen drive 403', async () => {
+  // D206: PO without a department gets the normal 403 (not an empty list).
+  it('sees only own department and category; no department and unseen drive give 403', async () => {
     const drive = await createDeptDrive(deptA, progAX);
     const foreignDrive = await createDeptDrive(deptB, progBX);
 
@@ -254,9 +255,14 @@ describe('GET /api/assignments/candidates PO', () => {
     expect(ids).not.toContain(String(wrongCat._id));
 
     const poNoDept = await createUser({ role: 'po' });
-    const empty = await candidates(poNoDept, { driveId: String(drive._id) });
-    expect(empty.status).toBe(200);
-    expect(empty.body.data.items).toEqual([]);
+    const noDeptRes = await candidates(poNoDept, { driveId: String(drive._id) });
+    expect(noDeptRes.status).toBe(403);
+    expect(noDeptRes.body.message).toMatch(/outside your scope/i);
+
+    const missing = String(oid());
+    const noDeptMissing = await candidates(poNoDept, { driveId: missing });
+    expect(noDeptMissing.status).toBe(403);
+    expect(noDeptMissing.body.message).toMatch(/outside your scope/i);
 
     const unseen = await candidates(po, { driveId: String(foreignDrive._id) });
     expect(unseen.status).toBe(403);
@@ -382,6 +388,26 @@ describe('GET /api/assignments/candidates completed and roles', () => {
     const res = await candidates(admin, { driveId: String(drive._id) });
     expect(res.status).toBe(409);
     expect(res.body.message).toMatch(/completed/i);
+  });
+
+  // D206: mayManageDrive before Completed — out-of-scope callers get 403, not 409.
+  it('out-of-scope PO and unassigned coordinator get 403 on Completed; managing PO still 409', async () => {
+    const foreignCompleted = await createDeptDrive(deptB, progBX, { status: 'Completed' });
+    const managedCompleted = await createDeptDrive(deptA, progAX, { status: 'Completed' });
+
+    const unassignedCoord = await createUser({ role: 'coordinator', departmentId: deptA._id });
+
+    const foreignRes = await candidates(po, { driveId: String(foreignCompleted._id) });
+    expect(foreignRes.status).toBe(403);
+    expect(foreignRes.body.message).toMatch(/outside your scope/i);
+
+    const coordRes = await candidates(unassignedCoord, { driveId: String(foreignCompleted._id) });
+    expect(coordRes.status).toBe(403);
+    expect(coordRes.body.message).toMatch(/outside your scope/i);
+
+    const managedRes = await candidates(po, { driveId: String(managedCompleted._id) });
+    expect(managedRes.status).toBe(409);
+    expect(managedRes.body.message).toMatch(/completed/i);
   });
 
   it.each(['student', 'volunteer', 'training'])('%s gets 403', async (role) => {
