@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ApiError, errorMessage } from '../api/client.js'
 import { getEligibility } from '../api/applications.js'
+import { listMyAssignments } from '../api/assignments.js'
 import { getDrive } from '../api/drives.js'
 import { listProgrammes } from '../api/org.js'
 import { listPolicy } from '../api/policy.js'
@@ -11,6 +12,7 @@ import DriveApplicantsCard from '../components/drives/DriveApplicantsCard.jsx'
 import DriveOffersCard from '../components/drives/DriveOffersCard.jsx'
 import EligibilityCard from '../components/drives/EligibilityCard.jsx'
 import WhatsAppDialog from '../components/drives/WhatsAppDialog.jsx'
+import DriveInterviewsCard from '../components/interviews/DriveInterviewsCard.jsx'
 import { Alert, Badge, Button, ButtonLink, Card, LoadingState, PageHeader, Table } from '../components/ui'
 import { useAuth } from '../hooks/useAuth.js'
 import { formatDateTime } from '../utils/dates.js'
@@ -105,9 +107,12 @@ export default function DriveDetailPage() {
   const [whatsAppOpen, setWhatsAppOpen] = useState(false)
   const [eligibilityReloadKey, setEligibilityReloadKey] = useState(0)
   const [eligibilityLoad, setEligibilityLoad] = useState({ key: null, value: null, error: null })
+  const [mine, setMine] = useState({ key: null, assignment: null, error: '' })
 
   const requestKey = `${id}|${reloadKey}`
   const eligibilityKey = `${requestKey}|${eligibilityReloadKey}`
+  const mineKey = `${id}|mine`
+  const loadsMine = user.role === 'coordinator'
 
   // The notice from the drive form shows once; a reload or going back does not bring it again.
   useEffect(() => {
@@ -166,6 +171,24 @@ export default function DriveDetailPage() {
     return () => controller.abort()
   }, [readsPolicy])
 
+  // One listMyAssignments for Assignments and Interviews (D207 / D208); ignore a reply after leaving (D110).
+  useEffect(() => {
+    if (!loadsMine) return undefined
+    const controller = new AbortController()
+    const key = mineKey
+    listMyAssignments({ signal: controller.signal })
+      .then((items) => {
+        const assignment =
+          (items || []).find((row) => String(row.driveId) === String(id)) || null
+        setMine({ key, assignment, error: '' })
+      })
+      .catch((error) => {
+        if (controller.signal.aborted || error?.name === 'AbortError') return
+        setMine({ key, assignment: null, error: errorMessage(error) })
+      })
+    return () => controller.abort()
+  }, [loadsMine, id, mineKey])
+
   // D94, D109: lifecycle responses are the plain drive, so the page takes targets, registrationState and
   // hiddenTargetCount only from GET. saved (the action response) is the fallback when that reload fails.
   // Returns false when the GET fails so callers can keep their own amber note (D110, D174).
@@ -196,6 +219,25 @@ export default function DriveDetailPage() {
 
   function handleActionRefused() {
     return reloadDrive()
+  }
+
+  async function reloadMine() {
+    if (!loadsMine) return
+    const key = mineKey
+    try {
+      const items = await listMyAssignments()
+      setMine((current) => {
+        if (current.key !== null && current.key !== key) return current
+        const assignment =
+          (items || []).find((row) => String(row.driveId) === String(id)) || null
+        return { key, assignment, error: '' }
+      })
+    } catch (error) {
+      setMine((current) => {
+        if (current.key !== null && current.key !== key) return current
+        return { key, assignment: null, error: errorMessage(error) }
+      })
+    }
   }
 
   const programmeNames = useMemo(
@@ -390,7 +432,28 @@ export default function DriveDetailPage() {
           <DriveOffersCard key={`offers-${id}`} drive={drive} onDriveReload={reloadDrive} />
         )}
 
-        {isStaff && <DriveAssignmentsCard key={`assignments-${id}`} drive={drive} user={user} />}
+        {isStaff && (
+          <DriveAssignmentsCard
+            key={`assignments-${id}`}
+            drive={drive}
+            user={user}
+            myAssignmentForDrive={loadsMine ? mine.assignment : null}
+            mineError={loadsMine ? mine.error : ''}
+            mineLoading={loadsMine && mine.key !== mineKey}
+            onMineReload={reloadMine}
+          />
+        )}
+
+        {isStaff && (
+          <DriveInterviewsCard
+            key={`interviews-${id}`}
+            drive={drive}
+            user={user}
+            myAssignmentForDrive={loadsMine ? mine.assignment : null}
+            mineLoading={loadsMine && mine.key !== mineKey}
+            onDriveReload={reloadDrive}
+          />
+        )}
 
         <div>
           <BackLink />

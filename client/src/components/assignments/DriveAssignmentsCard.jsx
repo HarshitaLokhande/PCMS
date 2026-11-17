@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { errorMessage } from '../../api/client.js'
-import { listAssignments, listMyAssignments } from '../../api/assignments.js'
+import { listAssignments } from '../../api/assignments.js'
 import { listCategories, listDepartments, listProgrammes } from '../../api/org.js'
 import {
   assignedByLabel,
@@ -151,7 +151,15 @@ function AssignmentCard({
 }
 
 // D207 / D209: assignments for this drive. Admin, PO and coordinator; every drive status; read-only when Completed.
-export default function DriveAssignmentsCard({ drive, user }) {
+// myAssignmentForDrive comes from the drive page (one listMyAssignments call shared with Interviews).
+export default function DriveAssignmentsCard({
+  drive,
+  user,
+  myAssignmentForDrive = null,
+  mineError = '',
+  mineLoading = false,
+  onMineReload,
+}) {
   const driveId = drive?.id
   const viewerId = user?.id ?? user?._id
   const visible = SECTION_ROLES.has(user?.role)
@@ -161,14 +169,12 @@ export default function DriveAssignmentsCard({ drive, user }) {
   const [page, setPage] = useState(1)
   const [reloadKey, setReloadKey] = useState(0)
   const [result, setResult] = useState({ key: null, items: [], meta: null, error: '' })
-  const [mine, setMine] = useState({ key: null, assignment: null, error: '' })
   const [org, setOrg] = useState({ key: null, departments: [], categories: [], programmes: [], error: '' })
   const [dialog, setDialog] = useState(null)
   const [notice, setNotice] = useState('')
   const [busyReload, setBusyReload] = useState(false)
 
   const listKey = `${driveId}|${page}|${reloadKey}`
-  const mineKey = `${driveId}|mine`
   const orgKey = 'org'
 
   useEffect(() => {
@@ -185,22 +191,6 @@ export default function DriveAssignmentsCard({ drive, user }) {
       })
     return () => controller.abort()
   }, [driveId, visible, page, listKey])
-
-  useEffect(() => {
-    if (!driveId || user?.role !== 'coordinator') return undefined
-    const controller = new AbortController()
-    listMyAssignments({ signal: controller.signal })
-      .then((items) => {
-        const assignment =
-          (items || []).find((row) => String(row.driveId) === String(driveId)) || null
-        setMine({ key: mineKey, assignment, error: '' })
-      })
-      .catch((error) => {
-        if (controller.signal.aborted || error?.name === 'AbortError') return
-        setMine({ key: mineKey, assignment: null, error: errorMessage(error) })
-      })
-    return () => controller.abort()
-  }, [driveId, user?.role, mineKey])
 
   useEffect(() => {
     if (!loadsOrg) return undefined
@@ -241,7 +231,6 @@ export default function DriveAssignmentsCard({ drive, user }) {
     }
   }, [loadsOrg, org])
 
-  const myAssignmentForDrive = user?.role === 'coordinator' ? mine.assignment : null
   const showAssign = !readOnly && canAssign(user, drive, myAssignmentForDrive)
 
   const groups = useMemo(
@@ -252,7 +241,6 @@ export default function DriveAssignmentsCard({ drive, user }) {
   if (!visible) return null
 
   const loading = result.key !== listKey
-  const mineLoading = user?.role === 'coordinator' && mine.key !== mineKey
   const pageLimit = result.meta?.limit ?? PAGE_SIZE
   const pageTotal = result.meta?.total ?? 0
   const showPageGroupNote = pageTotal > pageLimit
@@ -270,14 +258,7 @@ export default function DriveAssignmentsCard({ drive, user }) {
     setBusyReload(true)
     setReloadKey((value) => value + 1)
     if (user?.role === 'coordinator') {
-      try {
-        const items = await listMyAssignments()
-        const assignment =
-          (items || []).find((row) => String(row.driveId) === String(driveId)) || null
-        setMine({ key: mineKey, assignment, error: '' })
-      } catch (error) {
-        setMine({ key: mineKey, assignment: null, error: errorMessage(error) })
-      }
+      await onMineReload?.()
     }
     setBusyReload(false)
   }
@@ -452,9 +433,9 @@ export default function DriveAssignmentsCard({ drive, user }) {
           {notice}
         </Alert>
       )}
-      {mine.error && (
+      {mineError && (
         <Alert tone="warning" className="mb-4">
-          {mine.error}
+          {mineError}
         </Alert>
       )}
       {org.error && (

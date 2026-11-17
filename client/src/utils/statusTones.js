@@ -157,6 +157,21 @@ export function assignmentFunctionTone() {
   return 'grey'
 }
 
+// D208: interview round mode badges.
+const INTERVIEW_MODES = {
+  online: { label: 'Online', tone: 'blue' },
+  offline: { label: 'Offline', tone: 'grey' },
+  hybrid: { label: 'Hybrid', tone: 'amber' },
+}
+
+export function interviewModeLabel(mode) {
+  return INTERVIEW_MODES[mode]?.label ?? (mode ? String(mode) : '-')
+}
+
+export function interviewModeTone(mode) {
+  return INTERVIEW_MODES[mode]?.tone ?? 'grey'
+}
+
 // D130 / D131: application_received and result are green or amber from their plain text.
 // D179: offer_choice_deadline and offer_fallback_applied are always amber.
 // D184: debarment_set is always amber.
