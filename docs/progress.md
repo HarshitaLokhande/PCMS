@@ -125,3 +125,20 @@ emails (Day 9); no seeded offers; the offer-choice deadline reminder is only sen
 choose can leave no final offer (D159); counting of a drive is not retried if it failed (D165); Excel import; the Day 5 and
 Day 6 live demo runs (do them before the viva).
 Next: Day 7 (assignments, interview rounds, panels, queue over REST, volunteer queue screen).
+
+## Day 7 (assignments, interviews, queue): DONE
+Server: coordinator and volunteer assignments (admin, PO and coordinator rules, scope forced inside the PO's department
+and category, ownership: a coordinator changes only the volunteers they assigned, candidates list for the picker);
+interview rounds and panels (unique round name per drive, first round starts the drive); queue entries (add up to 100
+shortlisted students, remove a NotArrived entry, unique per round); boards for panel and drive (volunteers see name,
+enrollment number, status and position only); the student's own interview status with queue position; queue status
+update (QUEUE_TRANSITIONS, atomic, own-record guard, drive must be InProgress, Called notifies the student); link to the
+application pipeline (Ongoing moves Shortlisted to InRound, Completed records attendance Present).
+Screens: Assignments section (assign, edit, deactivate, assigned-by grouping), Interviews section (rounds, panels, add
+students), Queue page (phone-first board for volunteers and staff, 15 second refresh), Interview status page for
+students, notification links.
+Tests: 44 server suites, 1459 tests, all passing. Client build and lint pass. Decisions D186 to D215 in decisions.md.
+Known gaps: no real-time yet (Day 8 adds Socket.io; until then the boards refetch every 15 seconds); queue position
+cannot be reordered (only remove and add again); a queue Absent changes only the queue, no-show uses the Day 6 round
+attendance; a Day 5 and Day 6 end-to-end live run is still outstanding (planned after Day 8); emails (Day 9).
+Next: Day 8 (Socket.io with database first, full deployment, live scenario run).
