@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { errorMessage } from '../api/client.js'
 import { listMyInterviews } from '../api/interviews.js'
+import LiveStatusNote from '../components/LiveStatusNote.jsx'
 import {
   Alert,
   Badge,
@@ -10,6 +11,7 @@ import {
   LoadingState,
   PageHeader,
 } from '../components/ui'
+import { useSocketEvent } from '../hooks/useSocketEvent.js'
 import { useVisiblePolling } from '../hooks/useVisiblePolling.js'
 import { formatDateTime } from '../utils/dates.js'
 import { QUEUE_STATUS_WORDS } from '../utils/queueRights.js'
@@ -110,7 +112,22 @@ export default function InterviewStatusPage() {
     }
   }, [])
 
-  const { refresh, lastLoadedAt } = useVisiblePolling(load, [])
+  // D225: always 15s even while connected; position depends on other entries.
+  const { refresh, refreshSoon, lastLoadedAt } = useVisiblePolling(load, [], {
+    intervalMs: 15000,
+  })
+
+  useSocketEvent('queue:updated', () => {
+    refreshSoon()
+  })
+
+  useSocketEvent('panel:updated', () => {
+    refreshSoon()
+  })
+
+  useSocketEvent('connect', () => {
+    refreshSoon()
+  })
 
   const loading = items === null && !error
 
@@ -151,6 +168,7 @@ export default function InterviewStatusPage() {
           </Button>
         }
       />
+      <LiveStatusNote />
       {bgError && (
         <Alert tone="warning" className="mb-4">
           Could not refresh. Showing the last loaded list. {bgError}

@@ -7,6 +7,8 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
 } from '../../api/notifications.js'
+import { useSocketEvent } from '../../hooks/useSocketEvent.js'
+import { useSocketStatus } from '../../hooks/useSocketStatus.js'
 import {
   announceNotificationsChanged,
   notificationTarget,
@@ -16,16 +18,20 @@ import {
 import NotificationItem from '../notifications/NotificationItem.jsx'
 import { Alert, Button, ButtonLink, EmptyState, LoadingState } from '../ui'
 
-const POLL_MS = 60000
+const POLL_CONNECTED_MS = 60000
+const POLL_FALLBACK_MS = 15000
+const SOCKET_DEBOUNCE_MS = 300
 const LATEST_COUNT = 5
 const SOURCE = 'bell'
 
 const tabVisible = () => document.visibilityState === 'visible'
 
-// D130: polled every 60 seconds and on window focus, only while the tab is visible. A failed poll keeps the last count.
+// D130 / D227: 60s while connected, 15s otherwise; visible tab and focus only. A failed poll keeps the last count.
 function useUnreadCount() {
   const [count, setCount] = useState(0)
   const controllerRef = useRef(null)
+  const { connected } = useSocketStatus()
+  const pollMs = connected ? POLL_CONNECTED_MS : POLL_FALLBACK_MS
 
   const refresh = useCallback(() => {
     controllerRef.current?.abort()
@@ -43,7 +49,7 @@ function useUnreadCount() {
     const refreshIfVisible = () => {
       if (tabVisible()) refresh()
     }
-    const timer = setInterval(refreshIfVisible, POLL_MS)
+    const timer = setInterval(refreshIfVisible, pollMs)
     window.addEventListener('focus', refreshIfVisible)
     document.addEventListener('visibilitychange', refreshIfVisible)
     const stopListening = onNotificationsChanged((source) => {
@@ -56,7 +62,7 @@ function useUnreadCount() {
       stopListening()
       controllerRef.current?.abort()
     }
-  }, [refresh])
+  }, [refresh, pollMs])
 
   return { count, refresh }
 }
@@ -87,6 +93,8 @@ export default function NotificationBell({ role }) {
   const panelId = useId()
   const containerRef = useRef(null)
   const buttonRef = useRef(null)
+  const openRef = useRef(false)
+  const socketTimerRef = useRef(null)
 
   // The dropdown remembers the page it was opened on, so any navigation closes it.
   const [openPath, setOpenPath] = useState(null)
@@ -97,6 +105,28 @@ export default function NotificationBell({ role }) {
   const [actionError, setActionError] = useState('')
 
   const close = useCallback(() => setOpenPath(null), [])
+
+  useEffect(() => {
+    openRef.current = open
+  }, [open])
+
+  useEffect(() => () => {
+    if (socketTimerRef.current != null) clearTimeout(socketTimerRef.current)
+  }, [])
+
+  useSocketEvent('notification:new', () => {
+    if (socketTimerRef.current != null) clearTimeout(socketTimerRef.current)
+    socketTimerRef.current = setTimeout(() => {
+      socketTimerRef.current = null
+      refresh()
+      if (openRef.current) setLoadKey((key) => key + 1)
+    }, SOCKET_DEBOUNCE_MS)
+  })
+
+  useSocketEvent('connect', () => {
+    refresh()
+    if (openRef.current) setLoadKey((key) => key + 1)
+  })
 
   useEffect(() => {
     if (!open) return undefined

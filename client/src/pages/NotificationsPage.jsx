@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { errorMessage } from '../api/client.js'
 import { listNotifications, markAllNotificationsRead, markNotificationRead } from '../api/notifications.js'
 import NotificationItem from '../components/notifications/NotificationItem.jsx'
 import { Alert, Button, Card, Checkbox, EmptyState, LoadingState, Pagination, PageHeader } from '../components/ui'
 import { useAuth } from '../hooks/useAuth.js'
+import { useSocketEvent } from '../hooks/useSocketEvent.js'
 import {
   announceNotificationsChanged,
   notificationTarget,
@@ -14,6 +15,7 @@ import {
 const TITLE = 'Notifications'
 const PAGE_SIZE = 20
 const SOURCE = 'page'
+const SOCKET_DEBOUNCE_MS = 300
 
 export default function NotificationsPage() {
   const { user } = useAuth()
@@ -24,6 +26,7 @@ export default function NotificationsPage() {
   const [result, setResult] = useState({ key: null, items: [], meta: null, error: '' })
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState({ tone: 'success', text: '' })
+  const socketTimerRef = useRef(null)
 
   // Turning the filter on or off starts again at page 1.
   const filterKey = unreadOnly ? 'unread' : 'all'
@@ -51,6 +54,22 @@ export default function NotificationsPage() {
       }),
     []
   )
+
+  useEffect(() => () => {
+    if (socketTimerRef.current != null) clearTimeout(socketTimerRef.current)
+  }, [])
+
+  useSocketEvent('notification:new', () => {
+    if (socketTimerRef.current != null) clearTimeout(socketTimerRef.current)
+    socketTimerRef.current = setTimeout(() => {
+      socketTimerRef.current = null
+      setReloadKey((key) => key + 1)
+    }, SOCKET_DEBOUNCE_MS)
+  })
+
+  useSocketEvent('connect', () => {
+    setReloadKey((key) => key + 1)
+  })
 
   const loading = result.key !== requestKey
 

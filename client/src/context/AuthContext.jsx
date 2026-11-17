@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { login as apiLogin, me as apiMe, register as apiRegister } from '../api/auth.js'
 import { ApiError, setUnauthorizedHandler } from '../api/client.js'
+import { connectSocket, disconnectSocket } from '../socket/socketClient.js'
 import { clearToken, getToken, setToken } from '../utils/tokenStorage.js'
 import { AuthContext } from './authContextObject.js'
 
@@ -17,6 +18,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     setUnauthorizedHandler(() => {
       clearToken()
+      disconnectSocket()
       setUser(null)
       setStatus('anonymous')
       setSessionMessage(SESSION_EXPIRED_MESSAGE)
@@ -39,12 +41,15 @@ export function AuthProvider({ children }) {
         if (controller.signal.aborted) return
         setUser(data.user)
         setStatus('authenticated')
+        const token = getToken()
+        if (token) connectSocket(token)
       })
       .catch((error) => {
         if (controller.signal.aborted || error?.name === 'AbortError') return
         setUser(null)
         if (error instanceof ApiError && error.status === 401) {
           clearToken()
+          disconnectSocket()
           setStatus('anonymous')
         } else {
           setStatus('unreachable')
@@ -63,6 +68,7 @@ export function AuthProvider({ children }) {
   const retry = useCallback(() => {
     if (!getToken()) {
       cancelCheck()
+      disconnectSocket()
       setUser(null)
       setStatus('anonymous')
       return
@@ -78,6 +84,7 @@ export function AuthProvider({ children }) {
       setUser(nextUser)
       setStatus('authenticated')
       setSessionMessage('')
+      connectSocket(getToken())
       return nextUser
     },
     [cancelCheck]
@@ -96,6 +103,7 @@ export function AuthProvider({ children }) {
   const logout = useCallback(() => {
     cancelCheck()
     clearToken()
+    disconnectSocket()
     setUser(null)
     setStatus('anonymous')
     setSessionMessage('')

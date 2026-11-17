@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { listMyAssignments } from '../api/assignments.js'
 import { errorMessage } from '../api/client.js'
 import { listDrives } from '../api/drives.js'
 import { getDriveBoard, updateEntryStatus } from '../api/interviews.js'
+import LiveStatusNote from '../components/LiveStatusNote.jsx'
 import RemoveEntryDialog from '../components/queue/RemoveEntryDialog.jsx'
 import {
   Alert,
@@ -16,6 +17,9 @@ import {
   Select,
 } from '../components/ui'
 import { useAuth } from '../hooks/useAuth.js'
+import { useSocketEvent } from '../hooks/useSocketEvent.js'
+import { useSocketRooms } from '../hooks/useSocketRooms.js'
+import { useSocketStatus } from '../hooks/useSocketStatus.js'
 import { useVisiblePolling } from '../hooks/useVisiblePolling.js'
 import { formatDateTime } from '../utils/dates.js'
 import { canRemoveEntry, QUEUE_STATUS_WORDS, queueActionsFor } from '../utils/queueRights.js'
@@ -42,6 +46,27 @@ function driveOptionLabel(drive) {
   const company = drive.companyName || drive.company?.name || 'Company'
   const role = drive.roleTitle
   return role ? `${company} · ${role}` : company
+}
+
+function sameDriveId(payloadDriveId, selectedId) {
+  if (!payloadDriveId || !selectedId) return false
+  return String(payloadDriveId).toLowerCase() === String(selectedId).toLowerCase()
+}
+
+function panelRoomsFromBoard(board) {
+  const rooms = []
+  const seen = new Set()
+  for (const roundItem of board?.rounds || []) {
+    for (const panelItem of roundItem.panels || []) {
+      const id = panelItem?.panel?.id
+      if (id == null) continue
+      const room = `panel:${String(id).toLowerCase()}`
+      if (seen.has(room)) continue
+      seen.add(room)
+      rooms.push(room)
+    }
+  }
+  return rooms
 }
 
 function EntryActions({ entry, user, busy, onStatus, onRemove, stacked = false }) {
@@ -252,6 +277,7 @@ export default function QueuePage() {
 
   const [driveOptions, setDriveOptions] = useState([])
   const [drivesMeta, setDrivesMeta] = useState({ loading: true, error: '', truncated: false, shown: 0 })
+  const [drivesReloadKey, setDrivesReloadKey] = useState(0)
   // Board payload is tagged with driveId so a reply for a left drive is ignored in render (D110).
   const [boardState, setBoardState] = useState({ driveId: '', board: null, error: '', bgError: '' })
   const [actionError, setActionError] = useState('')
@@ -260,6 +286,9 @@ export default function QueuePage() {
 
   const boardRef = useRef(null)
   const selectedDriveRef = useRef(driveFromUrl)
+  const softDrivesReloadRef = useRef(false)
+  const { connected } = useSocketStatus()
+  const pollMs = connected ? 60000 : 15000
 
   useEffect(() => {
     selectedDriveRef.current = driveFromUrl
@@ -269,9 +298,13 @@ export default function QueuePage() {
   useEffect(() => {
     if (!user) return undefined
     const controller = new AbortController()
+    const background = softDrivesReloadRef.current
+    softDrivesReloadRef.current = false
 
     async function loadDrives() {
-      setDrivesMeta({ loading: true, error: '', truncated: false, shown: 0 })
+      if (!background) {
+        setDrivesMeta({ loading: true, error: '', truncated: false, shown: 0 })
+      }
       try {
         if (usesDriveList) {
           const { items, meta } = await listDrives(
@@ -314,6 +347,7 @@ export default function QueuePage() {
         }
       } catch (err) {
         if (controller.signal.aborted || err?.name === 'AbortError') return
+        if (background) return
         setDriveOptions([])
         setDrivesMeta({ loading: false, error: errorMessage(err), truncated: false, shown: 0 })
       }
@@ -321,7 +355,7 @@ export default function QueuePage() {
 
     loadDrives()
     return () => controller.abort()
-  }, [user, usesAssignments, usesDriveList])
+  }, [user, usesAssignments, usesDriveList, drivesReloadKey])
 
   // Deep links keep driveFromUrl even before the picker list loads; the Select only
   // shows a value once that id is in the options.
@@ -371,8 +405,53 @@ export default function QueuePage() {
     }
   }, [])
 
-  const { refresh, lastLoadedAt } = useVisiblePolling(loadBoard, [selectedDriveId], {
+  const { refresh, refreshSoon, lastLoadedAt } = useVisiblePolling(loadBoard, [selectedDriveId], {
     enabled: Boolean(selectedDriveId),
+    intervalMs: pollMs,
+  })
+
+  const socketRooms = useMemo(() => {
+    if (!selectedDriveId) return []
+    if (user?.role === 'volunteer') {
+      const board = boardState.driveId === selectedDriveId ? boardState.board : null
+      return panelRoomsFromBoard(board)
+    }
+    if (user?.role === 'admin' || user?.role === 'po' || user?.role === 'coordinator') {
+      return [`drive:${String(selectedDriveId).toLowerCase()}`]
+    }
+    return []
+  }, [selectedDriveId, user?.role, boardState.driveId, boardState.board])
+
+  useSocketRooms(socketRooms)
+
+  const refetchAssignmentsSoft = useCallback(() => {
+    if (!usesAssignments) return
+    softDrivesReloadRef.current = true
+    setDrivesReloadKey((key) => key + 1)
+  }, [usesAssignments])
+
+  const refetchAssignmentsAndBoard = useCallback(() => {
+    refetchAssignmentsSoft()
+    refreshSoon()
+  }, [refetchAssignmentsSoft, refreshSoon])
+
+  useSocketEvent('queue:updated', (payload) => {
+    if (!sameDriveId(payload?.driveId, selectedDriveRef.current)) return
+    refreshSoon()
+  })
+
+  useSocketEvent('panel:updated', (payload) => {
+    if (payload?.kind === 'assignment') {
+      refetchAssignmentsAndBoard()
+      return
+    }
+    if (!sameDriveId(payload?.driveId, selectedDriveRef.current)) return
+    refreshSoon()
+  })
+
+  useSocketEvent('connect', () => {
+    refetchAssignmentsSoft()
+    if (selectedDriveRef.current) refreshSoon()
   })
 
   async function handleStatus(entry, status) {
@@ -510,6 +589,7 @@ export default function QueuePage() {
 
       {selectedDriveId && (
         <>
+          <LiveStatusNote />
           {visibleActionError && (
             <Alert tone="error" className="mb-4">
               {visibleActionError}

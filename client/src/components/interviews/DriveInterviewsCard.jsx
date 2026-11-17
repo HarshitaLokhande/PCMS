@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { errorMessage } from '../../api/client.js'
 import { listPanels, listRounds } from '../../api/interviews.js'
+import { useSocketEvent } from '../../hooks/useSocketEvent.js'
+import { useSocketRooms } from '../../hooks/useSocketRooms.js'
 import { formatDateTime } from '../../utils/dates.js'
 import { canManageInterviews, canSeeInterviews } from '../../utils/interviewRights.js'
 import { interviewModeLabel, interviewModeTone } from '../../utils/statusTones.js'
@@ -17,6 +19,13 @@ import {
 import AddStudentsDialog from './AddStudentsDialog.jsx'
 import PanelDialog from './PanelDialog.jsx'
 import RoundDialog from './RoundDialog.jsx'
+
+const SOCKET_DEBOUNCE_MS = 300
+
+function sameDriveId(payloadDriveId, driveId) {
+  if (!payloadDriveId || !driveId) return false
+  return String(payloadDriveId).toLowerCase() === String(driveId).toLowerCase()
+}
 
 function volunteerNames(panel) {
   const names = (panel.volunteers || [])
@@ -250,8 +259,25 @@ export default function DriveInterviewsCard({
   const [dialog, setDialog] = useState(null)
   const [notice, setNotice] = useState('')
   const [busyReload, setBusyReload] = useState(false)
+  const socketTimerRef = useRef(null)
+  const driveIdRef = useRef(driveId)
+  const visibleRef = useRef(visible)
+
+  useEffect(() => {
+    driveIdRef.current = driveId
+  }, [driveId])
+
+  useEffect(() => {
+    visibleRef.current = visible
+  }, [visible])
 
   const listKey = `${driveId}|${reloadKey}`
+  const rooms = useMemo(() => {
+    if (!visible || !driveId) return []
+    return [`drive:${String(driveId).toLowerCase()}`]
+  }, [visible, driveId])
+
+  useSocketRooms(rooms)
 
   useEffect(() => {
     if (!driveId || !visible) return undefined
@@ -272,6 +298,35 @@ export default function DriveInterviewsCard({
 
     return () => controller.abort()
   }, [driveId, visible, listKey])
+
+  useEffect(() => () => {
+    if (socketTimerRef.current != null) clearTimeout(socketTimerRef.current)
+  }, [])
+
+  function scheduleSectionReload() {
+    if (socketTimerRef.current != null) clearTimeout(socketTimerRef.current)
+    socketTimerRef.current = setTimeout(() => {
+      socketTimerRef.current = null
+      setReloadKey((value) => value + 1)
+    }, SOCKET_DEBOUNCE_MS)
+  }
+
+  useSocketEvent('queue:updated', (payload) => {
+    if (!visibleRef.current) return
+    if (!sameDriveId(payload?.driveId, driveIdRef.current)) return
+    scheduleSectionReload()
+  })
+
+  useSocketEvent('panel:updated', (payload) => {
+    if (!visibleRef.current) return
+    if (!sameDriveId(payload?.driveId, driveIdRef.current)) return
+    scheduleSectionReload()
+  })
+
+  useSocketEvent('connect', () => {
+    if (!visibleRef.current || !driveIdRef.current) return
+    scheduleSectionReload()
+  })
 
   const panelsByRound = useMemo(() => {
     const map = new Map()
