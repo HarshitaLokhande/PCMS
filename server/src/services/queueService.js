@@ -23,6 +23,7 @@ const { QUEUE_TRANSITIONS, assertTransition } = require('../utils/transitions');
 const { conflict, forbidden, notFound } = require('../utils/AppError');
 const { QUEUE_STATUSES } = require('../models/enums');
 const logger = require('../utils/logger');
+const emitter = require('../sockets/emitter');
 
 const DUPLICATE_KEY = 11000;
 const MANAGER_ROLES = new Set(['admin', 'po', 'coordinator']);
@@ -340,6 +341,17 @@ async function addEntries({ user, panelId, body, now = new Date() }) {
     );
   }
 
+  if (created.length > 0) {
+    emitter.safely(() =>
+      emitter.emitQueueAdded({
+        driveId: drive._id,
+        panelId: panel._id,
+        roundId: panel.roundId,
+        entries: created,
+      })
+    );
+  }
+
   return {
     total: studentIds.length,
     succeeded: created.length,
@@ -394,6 +406,8 @@ async function removeEntry({ user, id, body, now = new Date() }) {
     after: null,
     reason: body.reason,
   });
+
+  emitter.safely(() => emitter.emitQueueUpdated({ entry, action: 'removed' }));
 
   return { removed: true };
 }
@@ -739,7 +753,7 @@ async function updateStatus({ user, id, body, now = new Date() }) {
   }
 
   const boardEntry = await toBoardItemForCaller(user, updated);
-  // Day 8 emits the socket event after this point. Prompt 5 (application pipeline) is done.
+  emitter.safely(() => emitter.emitQueueUpdated({ entry: updated, action: 'status' }));
   return boardEntry;
 }
 

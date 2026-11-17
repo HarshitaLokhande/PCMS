@@ -10,6 +10,7 @@ const { evaluateForStudents, idKey } = require('./evaluationService');
 const { STATUS } = require('./rulesEngine');
 const logger = require('../utils/logger');
 const { notFound } = require('../utils/AppError');
+const emitter = require('../sockets/emitter');
 
 const MESSAGE_MAX = 300;
 const DATA_MAX_KEYS = 10;
@@ -59,6 +60,9 @@ async function notify(userIds, { type, message, data } = {}) {
     const created = await Notification.insertMany(
       ids.map((userId) => ({ userId, type, message: text, ...(payload ? { data: payload } : {}) }))
     );
+    if (created.length > 0) {
+      emitter.safely(() => emitter.emitNotificationNew(ids, type));
+    }
     return created.length;
   } catch (err) {
     logFailure(err);

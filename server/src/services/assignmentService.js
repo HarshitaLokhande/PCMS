@@ -13,6 +13,8 @@ const { toAssignmentDto, toScopeDto } = require('./assignmentDto');
 const { AUDIT_ACTIONS } = require('../utils/auditActions');
 const { escapeRegex } = require('../utils/escapeRegex');
 const { badRequest, conflict, forbidden, notFound } = require('../utils/AppError');
+const Panel = require('../models/Panel');
+const emitter = require('../sockets/emitter');
 
 const DUPLICATE_KEY = 11000;
 const ASSIGNEE_ROLES = new Set(['coordinator', 'volunteer']);
@@ -340,6 +342,18 @@ async function createAssignment({ user, body, now: _now = new Date() }) {
   });
 
   await notifyAssignee(plain.userId, drive, plain.functions);
+
+  emitter.safely(() =>
+    emitter.emitPanelUpdated({
+      driveId: plain.driveId,
+      roundId: null,
+      panelId: null,
+      kind: 'assignment',
+      panelIds: [],
+      userIds: [String(plain.userId)],
+    })
+  );
+
   return toAssignmentDto(plain);
 }
 
@@ -455,6 +469,31 @@ async function updateAssignment({ user, id, body, now: _now = new Date() }) {
   if (shouldNotify) {
     await notifyAssignee(updated.userId, drive, updated.functions);
   }
+
+  const lostInterviewRooms =
+    (assignment.active === true && updated.active === false) ||
+    (hasFunction(assignment, ['interview_rooms']) && !hasFunction(updated, ['interview_rooms']));
+  if (lostInterviewRooms) {
+    const drivePanels = await Panel.find({ driveId: updated.driveId }).select('_id').lean();
+    emitter.safely(() =>
+      emitter.revokeRooms({
+        userId: String(updated.userId),
+        driveId: updated.driveId,
+        panelIds: drivePanels.map((row) => row._id),
+      })
+    );
+  }
+
+  emitter.safely(() =>
+    emitter.emitPanelUpdated({
+      driveId: updated.driveId,
+      roundId: null,
+      panelId: null,
+      kind: 'assignment',
+      panelIds: [],
+      userIds: [String(updated.userId)],
+    })
+  );
 
   return toAssignmentDto(updated);
 }

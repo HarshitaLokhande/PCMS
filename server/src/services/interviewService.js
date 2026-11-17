@@ -16,6 +16,7 @@ const { toRoundDto, toPanelDto } = require('./interviewDto');
 const { AUDIT_ACTIONS } = require('../utils/auditActions');
 const { escapeRegex } = require('../utils/escapeRegex');
 const { badRequest, conflict, forbidden, notFound } = require('../utils/AppError');
+const emitter = require('../sockets/emitter');
 
 const DUPLICATE_KEY = 11000;
 const MANAGER_ROLES = new Set(['admin', 'po', 'coordinator']);
@@ -171,6 +172,18 @@ async function createRound({ user, body, now = new Date() }) {
     after: roundAuditSlice(plain),
   });
 
+  const roundPanels = await Panel.find({ roundId: plain._id }).select('_id').lean();
+  emitter.safely(() =>
+    emitter.emitPanelUpdated({
+      driveId: plain.driveId,
+      roundId: plain._id,
+      panelId: null,
+      kind: 'round',
+      panelIds: roundPanels.map((row) => row._id),
+      userIds: [],
+    })
+  );
+
   return toRoundDto(plain);
 }
 
@@ -243,6 +256,18 @@ async function updateRound({ user, id, body, now = new Date() }) {
     before,
     after,
   });
+
+  const roundPanels = await Panel.find({ roundId: updated._id }).select('_id').lean();
+  emitter.safely(() =>
+    emitter.emitPanelUpdated({
+      driveId: updated.driveId,
+      roundId: updated._id,
+      panelId: null,
+      kind: 'round',
+      panelIds: roundPanels.map((row) => row._id),
+      userIds: [],
+    })
+  );
 
   return toRoundDto(updated);
 }
@@ -362,6 +387,18 @@ async function createPanel({ user, body, now = new Date() }) {
   });
 
   await notifyPanelVolunteers(volunteerIds, round, plain);
+
+  emitter.safely(() =>
+    emitter.emitPanelUpdated({
+      driveId: plain.driveId,
+      roundId: plain.roundId,
+      panelId: plain._id,
+      kind: 'panel',
+      panelIds: [],
+      userIds: volunteerIds.map(String),
+    })
+  );
+
   return toPanelDto(plain);
 }
 
@@ -420,11 +457,36 @@ async function updatePanel({ user, id, body, now = new Date() }) {
     after,
   });
 
+  let volunteerUserIds = [];
   if (body.volunteerIds !== undefined) {
     const previous = new Set((panel.volunteerIds || []).map(idKey));
+    const next = new Set((updated.volunteerIds || []).map(idKey));
     const newlyAdded = (updated.volunteerIds || []).filter((vid) => !previous.has(idKey(vid)));
+    const removed = [...previous].filter((vid) => !next.has(vid));
+    volunteerUserIds = [...new Set([...newlyAdded.map(String), ...removed.map(String)])];
     await notifyPanelVolunteers(newlyAdded, round, updated);
+
+    for (const userId of removed) {
+      emitter.safely(() =>
+        emitter.revokeRooms({
+          userId,
+          driveId: updated.driveId,
+          panelIds: [updated._id],
+        })
+      );
+    }
   }
+
+  emitter.safely(() =>
+    emitter.emitPanelUpdated({
+      driveId: updated.driveId,
+      roundId: updated.roundId,
+      panelId: updated._id,
+      kind: 'panel',
+      panelIds: [],
+      userIds: volunteerUserIds,
+    })
+  );
 
   return toPanelDto(updated);
 }

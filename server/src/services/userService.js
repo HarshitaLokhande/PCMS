@@ -8,6 +8,7 @@ const { AUDIT_ACTIONS } = require('../utils/auditActions');
 const { generateTempPassword } = require('../utils/tempPassword');
 const { escapeRegex } = require('../utils/escapeRegex');
 const { badRequest, conflict, forbidden, notFound } = require('../utils/AppError');
+const emitter = require('../sockets/emitter');
 
 const BCRYPT_ROUNDS = 10;
 
@@ -185,6 +186,11 @@ async function updateUser(id, input, actor) {
     before,
     after: user.toObject(),
   });
+
+  // D224: deactivate or role change drops every live socket of that user.
+  if (changes.active === false || Object.prototype.hasOwnProperty.call(changes, 'role')) {
+    emitter.safely(() => emitter.disconnectUser(String(user._id)));
+  }
 
   return user.toJSON();
 }
