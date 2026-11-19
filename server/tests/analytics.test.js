@@ -403,8 +403,8 @@ describe('GET /api/analytics/overview', () => {
     });
 
     expect(res.body.data.byBatch).toEqual([
-      { batch: 2027, agreed: 2, placed: 2, placementPercent: 100 },
-      { batch: 2028, agreed: 1, placed: 0, placementPercent: 0 },
+      { batch: 2027, agreed: 2, placed: 2, placementPercent: 100, averageLpa: 10 },
+      { batch: 2028, agreed: 1, placed: 0, placementPercent: 0, averageLpa: null },
     ]);
 
     const byCompany = res.body.data.byCompany;
@@ -599,6 +599,119 @@ describe('GET /api/analytics/overview', () => {
       interviewed: 2,
       selected: 1,
     });
+  });
+});
+
+describe('overview byCompany students and group averages (D238)', () => {
+  let driveA;
+  let driveB;
+
+  beforeEach(async () => {
+    driveA = await createDriveDoc({ companyId: companyA._id, roleTitle: 'Role A' });
+    driveB = await createDriveDoc({ companyId: companyB._id, roleTitle: 'Role B' });
+  });
+
+  const offerAt = async (student, drive, overrides = {}) => {
+    const application = await makeApplication({ student, drive, status: 'Selected' });
+    return makeOffer({ student, drive, application, ...overrides });
+  };
+  const company = (res, name) => res.body.data.byCompany.find((row) => row.companyName === name);
+  const studentsSum = (res) => res.body.data.byCompany.reduce((sum, row) => sum + row.students, 0);
+
+  it('a student with two active offers and a final at A counts under A only, but both offers count', async () => {
+    const student = await createStudent(progATech);
+    await offerAt(student, driveA, { packageLpa: 12, status: 'Accepted', isFinal: true });
+    await offerAt(student, driveB, { packageLpa: 9, status: 'Selected' });
+
+    const res = await overview(admin);
+    expect(res.status).toBe(200);
+    expect(company(res, 'Alpha Corp')).toMatchObject({ drives: 1, offers: 1, students: 1, averageLpa: 12 });
+    expect(company(res, 'Beta Inc')).toMatchObject({ drives: 1, offers: 1, students: 0, averageLpa: null });
+    expect(res.body.data.totals.placed).toBe(1);
+    expect(res.body.data.totals.withPackage).toBe(1);
+    expect(studentsSum(res)).toBeLessThanOrEqual(res.body.data.totals.placed);
+  });
+
+  it('a student with two active offers and no final counts under neither company students, under both offers, and is placed', async () => {
+    const student = await createStudent(progATech);
+    await offerAt(student, driveA, { packageLpa: 14, status: 'Selected' });
+    await offerAt(student, driveB, { packageLpa: 16, status: 'OfferLetterReceived' });
+
+    const res = await overview(admin);
+    expect(company(res, 'Alpha Corp')).toMatchObject({ offers: 1, students: 0, averageLpa: null });
+    expect(company(res, 'Beta Inc')).toMatchObject({ offers: 1, students: 0, averageLpa: null });
+    expect(res.body.data.totals.placed).toBe(1);
+    expect(res.body.data.totals.withPackage).toBe(0);
+    expect(res.body.data.totals.averageLpa).toBeNull();
+    expect(studentsSum(res)).toBe(0);
+  });
+
+  it('a student who declined everything is placed, has no company students and no package', async () => {
+    const student = await createStudent(progATech);
+    await offerAt(student, driveA, { packageLpa: 11, status: 'Declined' });
+    await offerAt(student, driveB, { packageLpa: 13, status: 'Declined' });
+
+    const res = await overview(admin);
+    expect(res.body.data.totals.placed).toBe(1);
+    expect(res.body.data.totals.withPackage).toBe(0);
+    expect(company(res, 'Alpha Corp')).toMatchObject({ offers: 1, students: 0, averageLpa: null });
+    expect(company(res, 'Beta Inc')).toMatchObject({ offers: 1, students: 0, averageLpa: null });
+    expect(studentsSum(res)).toBe(0);
+    expect(res.body.data.byDepartment[0]).toMatchObject({ placed: 1, averageLpa: null });
+    expect(res.body.data.byBatch[0]).toMatchObject({ placed: 1, averageLpa: null });
+  });
+
+  it('students over all companies never exceeds placed and cancelled offers are ignored', async () => {
+    const one = await createStudent(progATech);
+    const two = await createStudent(progATech);
+    const three = await createStudent(progATech);
+    const four = await createStudent(progATech);
+    await offerAt(one, driveA, { packageLpa: 10, status: 'Accepted' });
+    await offerAt(two, driveA, { packageLpa: 20, status: 'Accepted', isFinal: true });
+    await offerAt(two, driveB, { packageLpa: 30, status: 'Selected' });
+    await offerAt(three, driveB, { packageLpa: 15, status: 'Selected' });
+    await offerAt(four, driveB, { packageLpa: 99, status: 'CancelledByCompany' });
+
+    const res = await overview(admin);
+    expect(res.body.data.totals.placed).toBe(3);
+    expect(company(res, 'Alpha Corp')).toMatchObject({ offers: 2, students: 2, averageLpa: 15 });
+    expect(company(res, 'Beta Inc')).toMatchObject({ offers: 2, students: 1, averageLpa: 15 });
+    expect(studentsSum(res)).toBe(3);
+    expect(studentsSum(res)).toBeLessThanOrEqual(res.body.data.totals.placed);
+  });
+
+  it('gives byDepartment and byBatch an averageLpa over final-offer packages, rounded to two decimals, null when none', async () => {
+    const a1 = await createStudent(progATech, { batch: 2027 });
+    const a2 = await createStudent(progAMgmt, { batch: 2027 });
+    const a3 = await createStudent(progATech, { batch: 2028 });
+    const a4 = await createStudent(progATech, { batch: 2028 });
+    await createStudent(progBTech, { batch: 2028 });
+    await offerAt(a1, driveA, { packageLpa: 12, status: 'Accepted' });
+    await offerAt(a2, driveA, { packageLpa: 8, status: 'Accepted' });
+    await offerAt(a3, driveA, { packageLpa: 9, status: 'Accepted' });
+    // Two active offers and no final: placed, but no package in any group.
+    await offerAt(a4, driveA, { packageLpa: 50, status: 'Selected' });
+    await offerAt(a4, driveB, { packageLpa: 60, status: 'Selected' });
+
+    const res = await overview(admin);
+    expect(res.status).toBe(200);
+    // Dept A packages 12, 8, 9: 29 / 3 = 9.67. Dept B has a student but no offer.
+    expect(res.body.data.byDepartment).toEqual([
+      expect.objectContaining({ name: 'Dept A', agreed: 4, placed: 4, averageLpa: 9.67 }),
+      expect.objectContaining({ name: 'Dept B', agreed: 1, placed: 0, averageLpa: null }),
+    ]);
+    // Batch 2027: 12 and 8 give 10. Batch 2028: only 9 has a package.
+    expect(res.body.data.byBatch).toEqual([
+      { batch: 2027, agreed: 2, placed: 2, placementPercent: 100, averageLpa: 10 },
+      { batch: 2028, agreed: 3, placed: 2, placementPercent: 66.7, averageLpa: 9 },
+    ]);
+
+    // A group with no package at all: Dept B alone.
+    const onlyB = await overview(admin, { departmentId: res.body.data.byDepartment[1].departmentId });
+    expect(onlyB.body.data.byBatch).toEqual([
+      { batch: 2028, agreed: 1, placed: 0, placementPercent: 0, averageLpa: null },
+    ]);
+    expect(onlyB.body.data.byDepartment[0].averageLpa).toBeNull();
   });
 });
 
@@ -871,6 +984,56 @@ describe('GET /api/analytics/drives/:id', () => {
     expect(poRes.body.data.eligible).toBeNull();
 
     expect((await driveDetail(coordinator, draft._id)).status).toBe(403);
+  });
+
+  it('PO eligible count never includes a student of another department (D236)', async () => {
+    const po = await createPo(deptA, tech, 'PO A Tech');
+    const drive = await createDriveDoc({
+      status: 'Open',
+      level: 'university',
+      targets: [
+        buildTarget({
+          departmentId: progATech.departmentId,
+          programmeId: progATech._id,
+          categoryId: progATech.categoryId,
+          yearOfPassing: 2027,
+          minCgpa: 6,
+        }),
+        buildTarget({
+          departmentId: progBTech.departmentId,
+          programmeId: progBTech._id,
+          categoryId: progBTech.categoryId,
+          yearOfPassing: 2027,
+          minCgpa: 6,
+        }),
+      ],
+    });
+
+    await createStudent(progATech, { name: 'A One' });
+    await createStudent(progATech, { name: 'A Two' });
+    await createStudent(progBTech, { name: 'B One' });
+    await createStudent(progBTech, { name: 'B Two' });
+    await createStudent(progBTech, { name: 'B Three' });
+
+    const profileSpy = jest.spyOn(StudentProfile, 'find');
+    let poRes;
+    try {
+      poRes = await driveDetail(po, drive._id);
+      const [filter] = profileSpy.mock.calls[0];
+      expect(filter.$or).toBeUndefined();
+      expect(filter.$and).toHaveLength(2);
+    } finally {
+      profileSpy.mockRestore();
+    }
+
+    expect(poRes.status).toBe(200);
+    expect(poRes.body.data.truncated).toBe(false);
+    // Only the two Dept A Technical students are in the PO's scope.
+    expect(poRes.body.data.eligible).toBe(2);
+
+    // Admin still counts every matching student.
+    const adminRes = await driveDetail(admin, drive._id);
+    expect(adminRes.body.data.eligible).toBe(5);
   });
 
   it('truncated case sets eligible null when more than 2000 matching profiles', async () => {

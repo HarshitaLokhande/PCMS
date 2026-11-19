@@ -16,6 +16,8 @@ const auditLogSchema = new mongoose.Schema({
 
 auditLogSchema.index({ entityType: 1, entityId: 1, at: -1 });
 auditLogSchema.index({ driveId: 1, at: -1 });
+auditLogSchema.index({ at: -1 });
+auditLogSchema.index({ actorId: 1, at: -1 });
 
 const appendOnlyError = (operation) =>
   new Error(`AuditLog is append-only: ${operation} is not allowed`);

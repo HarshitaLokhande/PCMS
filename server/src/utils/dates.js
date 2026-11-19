@@ -46,4 +46,18 @@ function parseDateTimeToUtc(value) {
   return parseDateToUtc(value);
 }
 
-module.exports = { parseDateToUtc, parseDateTimeToUtc };
+const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// Range boundary for filters (D235). A date-only value means the start of that IST day for
+// "start" and the last millisecond of that IST day for "end"; any other value is read as in
+// parseDateToUtc (no offset means IST, an offset is respected). IST has no daylight saving, so a day is 24 hours.
+function parseRangeBoundaryToUtc(value, edge) {
+  const date = parseDateToUtc(value);
+  if (edge === 'end' && DATE_ONLY_PATTERN.test(String(value).trim())) {
+    return new Date(date.getTime() + DAY_MS - 1);
+  }
+  return date;
+}
+
+module.exports = { parseDateToUtc, parseDateTimeToUtc, parseRangeBoundaryToUtc };

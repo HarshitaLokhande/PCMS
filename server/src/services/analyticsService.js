@@ -253,11 +253,14 @@ async function overview({ user, query, now = new Date() }) {
     finalByStudent.set(key, pickFinalOffer(studentOffers));
   }
 
+  // D231: an offer without a numeric packageLpa gives no package.
+  const packageOf = (offer) =>
+    offer && typeof offer.packageLpa === 'number' && Number.isFinite(offer.packageLpa) ? offer.packageLpa : null;
+
   const packages = [];
   for (const finalOffer of finalByStudent.values()) {
-    if (finalOffer && typeof finalOffer.packageLpa === 'number' && Number.isFinite(finalOffer.packageLpa)) {
-      packages.push(finalOffer.packageLpa);
-    }
+    const value = packageOf(finalOffer);
+    if (value !== null) packages.push(value);
   }
 
   const agreed = profiles.length;
@@ -274,22 +277,42 @@ async function overview({ user, query, now = new Date() }) {
   const byDepartmentMap = new Map();
   const byBatchMap = new Map();
   for (const profile of profiles) {
+    const studentKey = idKey(profile.userId);
+    const finalPackage = packageOf(finalByStudent.get(studentKey));
+
     const deptKey = idKey(profile.departmentId);
     if (!byDepartmentMap.has(deptKey)) {
-      byDepartmentMap.set(deptKey, { departmentId: String(profile.departmentId), agreed: 0, placed: 0 });
+      byDepartmentMap.set(deptKey, {
+        departmentId: String(profile.departmentId),
+        agreed: 0,
+        placed: 0,
+        packageSum: 0,
+        packageCount: 0,
+      });
     }
     const deptRow = byDepartmentMap.get(deptKey);
     deptRow.agreed += 1;
-    if (placedStudentKeys.has(idKey(profile.userId))) deptRow.placed += 1;
+    if (placedStudentKeys.has(studentKey)) deptRow.placed += 1;
+    if (finalPackage !== null) {
+      deptRow.packageSum += finalPackage;
+      deptRow.packageCount += 1;
+    }
 
     const batchKey = Number(profile.batch);
     if (!byBatchMap.has(batchKey)) {
-      byBatchMap.set(batchKey, { batch: batchKey, agreed: 0, placed: 0 });
+      byBatchMap.set(batchKey, { batch: batchKey, agreed: 0, placed: 0, packageSum: 0, packageCount: 0 });
     }
     const batchRow = byBatchMap.get(batchKey);
     batchRow.agreed += 1;
-    if (placedStudentKeys.has(idKey(profile.userId))) batchRow.placed += 1;
+    if (placedStudentKeys.has(studentKey)) batchRow.placed += 1;
+    if (finalPackage !== null) {
+      batchRow.packageSum += finalPackage;
+      batchRow.packageCount += 1;
+    }
   }
+
+  // D238: group averages are over the final-offer packages of the group, null when there is none.
+  const groupAverage = (row) => (row.packageCount > 0 ? round2(row.packageSum / row.packageCount) : null);
 
   const byDepartment = [...byDepartmentMap.values()]
     .map((row) => ({
@@ -298,6 +321,7 @@ async function overview({ user, query, now = new Date() }) {
       agreed: row.agreed,
       placed: row.placed,
       placementPercent: percent(row.placed, row.agreed),
+      averageLpa: groupAverage(row),
     }))
     .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
 
@@ -307,6 +331,7 @@ async function overview({ user, query, now = new Date() }) {
       agreed: row.agreed,
       placed: row.placed,
       placementPercent: percent(row.placed, row.agreed),
+      averageLpa: groupAverage(row),
     }))
     .sort((a, b) => a.batch - b.batch);
 
@@ -322,7 +347,7 @@ async function overview({ user, query, now = new Date() }) {
         companyId: companyKey,
         driveIds: new Set(),
         offerCount: 0,
-        studentIds: new Set(),
+        studentCount: 0,
         packageSum: 0,
         packageCount: 0,
       });
@@ -330,19 +355,21 @@ async function overview({ user, query, now = new Date() }) {
     const row = companyStats.get(companyKey);
     row.driveIds.add(idKey(offer.driveId));
     row.offerCount += 1;
-    row.studentIds.add(idKey(offer.studentId));
   }
 
+  // D238: students and averageLpa of a company come from the students' FINAL offers only.
   for (const profile of profiles) {
     const finalOffer = finalByStudent.get(idKey(profile.userId));
-    if (!finalOffer || typeof finalOffer.packageLpa !== 'number' || !Number.isFinite(finalOffer.packageLpa)) {
-      continue;
-    }
+    if (!finalOffer) continue;
     const companyKey = driveCompanyById.get(idKey(finalOffer.driveId));
     if (!companyKey || !companyStats.has(companyKey)) continue;
     const row = companyStats.get(companyKey);
-    row.packageSum += finalOffer.packageLpa;
-    row.packageCount += 1;
+    row.studentCount += 1;
+    const value = packageOf(finalOffer);
+    if (value !== null) {
+      row.packageSum += value;
+      row.packageCount += 1;
+    }
   }
 
   const companyIds = [...companyStats.keys()];
@@ -358,7 +385,7 @@ async function overview({ user, query, now = new Date() }) {
       companyName: companyNameById.get(row.companyId) || null,
       drives: row.driveIds.size,
       offers: row.offerCount,
-      students: row.studentIds.size,
+      students: row.studentCount,
       averageLpa: row.packageCount > 0 ? round2(row.packageSum / row.packageCount) : null,
     }))
     .sort((a, b) => b.offers - a.offers || String(a.companyName || '').localeCompare(String(b.companyName || '')));
@@ -512,9 +539,13 @@ async function driveDetail({ user, driveId, now = new Date() }) {
   let covers = () => true;
 
   if (user.role === 'po') {
+    // D236: the scope filter and the target match are combined with $and, never spread next to $or,
+    // and every loaded profile is checked again in memory.
     const scopeFilter = await studentFilterFor(user);
-    if (scopeFilter === null) return { ...item, eligible: 0, truncated: false };
-    profileQuery = { ...scopeFilter, $or: targetClauses };
+    const poScope = applicationScopeFor(user);
+    if (scopeFilter === null || !poScope) return { ...item, eligible: 0, truncated: false };
+    profileQuery = { $and: [scopeFilter, { $or: targetClauses }] };
+    covers = (profile) => poScope.covers(profile) === true;
   } else if (user.role === 'coordinator') {
     const scope = applicationScopeFor(user, assignment);
     if (!scope) return { ...item, eligible: 0, truncated: false };
