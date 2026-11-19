@@ -4,6 +4,8 @@ const logger = require('../utils/logger');
 const driveLifecycle = require('../services/driveLifecycleService');
 const { OFFER_FALLBACK_SCHEDULE, runOfferFallback } = require('./offerFallbackJob');
 
+const { REMINDER_SCHEDULE, runReminderJob } = require('./reminderJob');
+
 const REGISTRATION_CLOSE_SCHEDULE = '*/5 * * * *';
 
 let tasks = [];
@@ -30,6 +32,10 @@ function startJobs() {
     }),
     cron.schedule(OFFER_FALLBACK_SCHEDULE, () => runOfferFallback(), {
       name: 'offer-fallback',
+      noOverlap: true,
+    }),
+    cron.schedule(REMINDER_SCHEDULE, () => runReminderJob(), {
+      name: 'reminders',
       noOverlap: true,
     }),
   ];

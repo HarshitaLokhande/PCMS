@@ -545,3 +545,47 @@ describe('queue', () => {
     expect(transport.sendMail).toHaveBeenCalledTimes(3);
   });
 });
+
+describe('demo addresses (D244)', () => {
+  const send = (to) => mailService.sendMail({ to, subject: 'PCMS: x', text: 'y' });
+
+  it('never passes a pcms.demo address to the transport, does not use the daily count and logs nothing', async () => {
+    expect(await send('student1@pcms.demo')).toBe(false);
+
+    // 250 skipped messages leave the whole daily allowance for a normal address.
+    for (let i = 0; i < 250; i += 1) expect(await send(`student${i}@pcms.demo`)).toBe(false);
+    expect(await send('real.student@college.edu')).toBe(true);
+
+    expect(transport.sendMail).toHaveBeenCalledTimes(1);
+    expect(transport.sendMail.mock.calls[0][0].to).toBe('real.student@college.edu');
+    expect(captured()).toBe('[]');
+  });
+
+  it('skips a demo address in the queue worker and still sends the normal one', async () => {
+    const messages = ['student1@pcms.demo', 'real.student@college.edu'].map((to) => ({
+      to,
+      subject: 'PCMS: x',
+      text: 'y',
+    }));
+    expect(mailService.enqueueMail(messages)).toBe(2);
+    const mails = await sentMails();
+
+    expect(mails.map((mail) => mail.to)).toEqual(['real.student@college.edu']);
+    expect(captured()).toBe('[]');
+  });
+
+  it('sends the same message to a normal address', async () => {
+    expect(await send('student1@college.edu')).toBe(true);
+    expect(transport.sendMail).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores case in the domain and does not skip a lookalike domain', async () => {
+    for (const to of ['student1@PCMS.DEMO', 'student1@Pcms.Demo']) expect(await send(to)).toBe(false);
+    for (const to of ['student1@pcms.demo.example.com', 'student1@mypcms.demo', 'pcms.demo@college.edu']) {
+      expect(await send(to)).toBe(true);
+    }
+    expect(transport.sendMail).toHaveBeenCalledTimes(3);
+    expect(mailService.SKIPPED_DOMAINS).toEqual(['pcms.demo']);
+    expect(Object.isFrozen(mailService.SKIPPED_DOMAINS)).toBe(true);
+  });
+});

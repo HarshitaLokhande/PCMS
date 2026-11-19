@@ -177,28 +177,33 @@ async function companyNameOf(drive) {
 }
 
 // D119, D126: every student of a target's programme and batch whose engine result is not NotEligible.
+// The pool the publish trigger and the reminders (D240) share: user ids as lowercase strings.
+// Reads the database; does not filter inactive users (the callers decide that).
+async function selectEligiblePool(drive, now = new Date()) {
+  const targets = drive.targets || [];
+  if (targets.length === 0) return [];
+  const profiles = await StudentProfile.find({
+    $or: targets.map((target) => ({ programmeId: target.programmeId, batch: target.yearOfPassing })),
+  })
+    .select('userId')
+    .lean();
+  if (profiles.length === 0) return [];
+
+  const results = await evaluateForStudents(
+    drive,
+    profiles.map((profile) => profile.userId),
+    now
+  );
+  return [...results.entries()]
+    .filter(([, evaluation]) => evaluation.result.status !== STATUS.NOT_ELIGIBLE)
+    .map(([userId]) => userId);
+}
+
 async function notifyEligiblePool(drive, now = new Date()) {
   return runTrigger(async () => {
-    const targets = drive.targets || [];
-    if (targets.length === 0) return 0;
-    const profiles = await StudentProfile.find({
-      $or: targets.map((target) => ({ programmeId: target.programmeId, batch: target.yearOfPassing })),
-    })
-      .select('userId')
-      .lean();
-    if (profiles.length === 0) return 0;
-
-    const [results, companyName] = await Promise.all([
-      evaluateForStudents(
-        drive,
-        profiles.map((profile) => profile.userId),
-        now
-      ),
-      companyNameOf(drive),
-    ]);
-    const recipients = [...results.entries()]
-      .filter(([, evaluation]) => evaluation.result.status !== STATUS.NOT_ELIGIBLE)
-      .map(([userId]) => userId);
+    const recipients = await selectEligiblePool(drive, now);
+    if (recipients.length === 0) return 0;
+    const companyName = await companyNameOf(drive);
     return notify(recipients, {
       type: 'drive_new',
       message: fitMessage(
@@ -207,6 +212,30 @@ async function notifyEligiblePool(drive, now = new Date()) {
       data: { driveId: drive._id },
     });
   });
+}
+
+// D240: who already got the "closing soon" reminder of a drive (one query). Only these are read by the reminders.
+async function userIdsWithClosingReminder(drive, userIds) {
+  const found = await Notification.distinct('userId', {
+    type: 'registration_closing',
+    userId: { $in: userIds },
+    'data.driveId': String(drive._id),
+    'data.kind': 'closing_soon',
+  });
+  return found.map(idKey);
+}
+
+// D240: "studentId|deadline ISO" keys of the deadline_near reminders already sent (one query).
+async function deadlineReminderKeys(userIds, deadlineIsoList) {
+  const found = await Notification.find({
+    type: 'offer_choice_deadline',
+    userId: { $in: userIds },
+    'data.kind': 'deadline_near',
+    'data.choiceDeadline': { $in: deadlineIsoList },
+  })
+    .select('userId data.choiceDeadline')
+    .lean();
+  return found.map((entry) => `${idKey(entry.userId)}|${entry.data.choiceDeadline}`);
 }
 
 async function notifyApplicants(drive, type, buildMessage) {
@@ -336,6 +365,9 @@ module.exports = {
   markRead,
   markAllRead,
   poRecipientsFor,
+  selectEligiblePool,
+  userIdsWithClosingReminder,
+  deadlineReminderKeys,
   notifyEligiblePool,
   notifyCriteriaUnlocked,
   notifyRegistrationReopened,

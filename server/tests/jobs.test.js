@@ -98,19 +98,23 @@ describe('runRegistrationClose (D85, D89)', () => {
 
 describe('startJobs and stopJobs (D89)', () => {
   // Updated for Day 6: startJobs also registers the offer-fallback job (D89, D95).
-  it('schedules registration-close and offer-fallback every 5 minutes outside test, and a second call does not schedule again', async () => {
+  // Updated for Day 9 (prompt 4): startJobs also registers the hourly reminders job (D240); the cron task
+  // count went from 2 to 3 (see the three "toHaveBeenCalledTimes"/"toHaveLength" values below).
+  it('schedules registration-close and offer-fallback every 5 minutes and reminders every hour outside test, and a second call does not schedule again', async () => {
     const { jobs, cron } = loadJobsWithNodeEnv('production');
 
     const tasks = jobs.startJobs();
-    expect(cron.schedule).toHaveBeenCalledTimes(2);
+    expect(cron.schedule).toHaveBeenCalledTimes(3);
     expect(cron.schedule.mock.calls[0][0]).toBe('*/5 * * * *');
     expect(cron.schedule.mock.calls[1][0]).toBe('*/5 * * * *');
+    expect(cron.schedule.mock.calls[2][0]).toBe('0 * * * *');
     expect(cron.schedule.mock.calls[0][2]).toMatchObject({ name: 'registration-close', noOverlap: true });
     expect(cron.schedule.mock.calls[1][2]).toMatchObject({ name: 'offer-fallback', noOverlap: true });
-    expect(tasks).toHaveLength(2);
+    expect(cron.schedule.mock.calls[2][2]).toMatchObject({ name: 'reminders', noOverlap: true });
+    expect(tasks).toHaveLength(3);
 
     const again = jobs.startJobs();
-    expect(cron.schedule).toHaveBeenCalledTimes(2);
+    expect(cron.schedule).toHaveBeenCalledTimes(3);
     expect(again).toEqual(tasks);
 
     await jobs.stopJobs();
@@ -127,16 +131,17 @@ describe('startJobs and stopJobs (D89)', () => {
     const { jobs, cron } = loadJobsWithNodeEnv('production');
 
     const started = jobs.startJobs();
-    expect(started).toHaveLength(2);
+    expect(started).toHaveLength(3);
     await jobs.stopJobs();
     expect(started[0].stop).toHaveBeenCalledTimes(1);
     expect(started[1].stop).toHaveBeenCalledTimes(1);
+    expect(started[2].stop).toHaveBeenCalledTimes(1);
 
     await jobs.stopJobs();
     expect(started[0].stop).toHaveBeenCalledTimes(1);
 
     jobs.startJobs();
-    expect(cron.schedule).toHaveBeenCalledTimes(4);
+    expect(cron.schedule).toHaveBeenCalledTimes(6);
     await jobs.stopJobs();
   });
 });

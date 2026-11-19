@@ -11,6 +11,9 @@ const FOOTER = 'You get this email because you have an account at PCMS.';
 const EMAIL_PATTERN = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
 const OBJECT_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
 
+// D244: the seeded demo accounts use made-up addresses; mail to these domains is never sent.
+const SKIPPED_DOMAINS = Object.freeze(['pcms.demo']);
+
 // D239: emails go for these notification types only. The label is the end of the subject.
 const EMAIL_LABELS = Object.freeze({
   drive_new: 'New drive for you',
@@ -64,6 +67,12 @@ function getTransport() {
   return transport;
 }
 
+// Whole-domain match, ignoring case and a trailing dot; "pcms.demo.example.com" is not skipped.
+function isSkippedAddress(address) {
+  const domain = address.slice(address.lastIndexOf('@') + 1).toLowerCase().replace(/\.+$/, '');
+  return SKIPPED_DOMAINS.includes(domain);
+}
+
 const today = () => new Date().toISOString().slice(0, 10);
 
 function resolveFlushWaiters() {
@@ -77,6 +86,7 @@ async function sendMail({ to, subject, text } = {}) {
   try {
     if (!isEnabled()) return false;
     if (typeof to !== 'string' || !EMAIL_PATTERN.test(to)) return false;
+    if (isSkippedAddress(to)) return false; // D244: before the daily counter, nothing is logged
     if (typeof subject !== 'string' || subject === '' || /[\r\n]/.test(subject)) return false;
     if (typeof text !== 'string' || text === '') return false;
 
@@ -250,6 +260,7 @@ module.exports = {
   DAILY_CAP,
   QUEUE_MAX,
   EMAIL_TYPES,
+  SKIPPED_DOMAINS,
   buildTransportOptions,
   isEnabled,
   sendMail,
