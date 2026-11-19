@@ -5,6 +5,7 @@ const config = require('../config/env');
 const User = require('../models/User');
 const { audit } = require('./auditService');
 const mailService = require('./mailService');
+const logger = require('../utils/logger');
 const { AUDIT_ACTIONS } = require('../utils/auditActions');
 const { badRequest, conflict, unauthorized } = require('../utils/AppError');
 
@@ -79,7 +80,22 @@ async function requestPasswordReset(email) {
   user.resetTokenExpires = new Date(Date.now() + RESET_TOKEN_TTL_MS);
   await user.save();
 
-  await mailService.sendPasswordResetEmail({ to: user.email, token });
+  deliverResetToken(user.email, token);
+}
+
+// D32, D40, D239: the mail is queued, never awaited, and its failure never changes the answer.
+// The token is never logged when mail is enabled; it is printed only with mail disabled in development.
+function deliverResetToken(email, token) {
+  try {
+    if (mailService.isEnabled()) {
+      const mail = mailService.buildResetMail({ token, clientOrigin: config.clientUrl });
+      mailService.enqueueMail([{ to: email, subject: mail.subject, text: mail.text }]);
+    } else if (config.nodeEnv === 'development') {
+      logger.info(`[DEV MAIL] password reset for ${email}: ${token}`);
+    }
+  } catch (err) {
+    logger.error('Password reset email failed:', (err && err.name) || 'Error');
+  }
 }
 
 async function resetPassword({ token, password }) {

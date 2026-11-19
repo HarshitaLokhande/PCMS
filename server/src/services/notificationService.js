@@ -9,6 +9,8 @@ const { NOTIFICATION_TYPES } = require('../models/enums');
 const { evaluateForStudents, idKey } = require('./evaluationService');
 const { STATUS } = require('./rulesEngine');
 const logger = require('../utils/logger');
+const config = require('../config/env');
+const mailService = require('./mailService');
 const { notFound } = require('../utils/AppError');
 const emitter = require('../sockets/emitter');
 
@@ -47,6 +49,32 @@ function toData(data) {
 
 const logFailure = (err) => logger.error('Notification failed:', (err && err.name) || 'Error');
 
+// D239: at most this many emails for one notification event.
+const EMAIL_RECIPIENTS_MAX = 100;
+
+// D239: one plain-text email per active recipient with an address, queued and never awaited.
+// A failure here is logged by error name only and never changes what notify returns (D125).
+async function queueEmails(userIds, { type, message, data }) {
+  if (!mailService.EMAIL_TYPES.includes(type) || !mailService.isEnabled()) return;
+  try {
+    const users = await User.find({ _id: { $in: userIds }, active: true, email: { $exists: true, $ne: '' } })
+      .select('email')
+      .sort({ _id: 1 })
+      .limit(EMAIL_RECIPIENTS_MAX + 1)
+      .lean();
+    if (users.length > EMAIL_RECIPIENTS_MAX) logger.warn('Email recipients cut to the limit of one event');
+
+    const messages = [];
+    for (const user of users.slice(0, EMAIL_RECIPIENTS_MAX)) {
+      const mail = mailService.buildNotificationMail({ type, message, data, clientOrigin: config.clientUrl });
+      if (mail) messages.push({ to: user.email, subject: mail.subject, text: mail.text });
+    }
+    mailService.enqueueMail(messages);
+  } catch (err) {
+    logger.error('Notification email failed:', (err && err.name) || 'Error');
+  }
+}
+
 // Returns the number of notifications created; never throws (D125).
 async function notify(userIds, { type, message, data } = {}) {
   try {
@@ -62,6 +90,7 @@ async function notify(userIds, { type, message, data } = {}) {
     );
     if (created.length > 0) {
       emitter.safely(() => emitter.emitNotificationNew(ids, type));
+      await queueEmails(ids, { type, message: text, data: payload });
     }
     return created.length;
   } catch (err) {

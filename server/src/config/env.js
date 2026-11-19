@@ -32,14 +32,35 @@ if (jwtSecret.length < MIN_JWT_SECRET_LENGTH) {
   throw new Error(`JWT_SECRET must be at least ${MIN_JWT_SECRET_LENGTH} characters long.`);
 }
 
+// Optional email settings (D239). They never abort the start; a bad port falls back to the default.
+const readMailPort = () => {
+  const value = Number(read('SMTP_PORT', ''));
+  return Number.isInteger(value) && value > 0 && value <= 65535 ? value : 2525;
+};
+
+const nodeEnv = read('NODE_ENV', 'development');
+const mailSettings = {
+  host: read('SMTP_HOST', ''),
+  port: readMailPort(),
+  user: read('SMTP_USER', ''),
+  pass: read('SMTP_PASS', ''),
+  from: read('MAIL_FROM', ''),
+};
+const mail = Object.freeze({
+  ...mailSettings,
+  enabled:
+    nodeEnv !== 'test' && Boolean(mailSettings.host && mailSettings.user && mailSettings.pass && mailSettings.from),
+});
+
 const config = Object.freeze({
-  nodeEnv: read('NODE_ENV', 'development'),
+  nodeEnv,
   port: readPositiveInt('PORT', 5000),
   mongodbUri: read('MONGODB_URI'),
   jwtSecret,
   jwtExpiresIn: read('JWT_EXPIRES_IN', '1d'),
   clientUrl: read('CLIENT_URL'),
   policyCacheTtlSeconds: readPositiveInt('POLICY_CACHE_TTL_SECONDS', 300),
+  mail,
 });
 
 module.exports = config;

@@ -14,7 +14,7 @@ const NEW_PASSWORD = 'BrandNewPass456!';
 const FORGOT_MESSAGE = 'If the account exists, a reset link has been sent.';
 const HEX_64 = /^[0-9a-f]{64}$/;
 
-let mailSpy;
+let transport;
 
 const forgot = (email) => request(app).post('/api/auth/forgot-password').send({ email });
 const reset = (token, password = NEW_PASSWORD) =>
@@ -26,12 +26,18 @@ const changePassword = (user, body) => {
   return req.send(body);
 };
 
+const sentMails = async () => {
+  await mailService.flushMailQueueForTests();
+  return transport.sendMail.mock.calls.map((call) => call[0]);
+};
+const tokenFromMail = (mail) => /\/reset-password#token=([0-9a-f]{64})/.exec(mail.text)[1];
+
 async function requestToken(user) {
   const res = await forgot(user.email);
   expect(res.status).toBe(200);
-  const call = mailSpy.mock.calls.at(-1);
-  expect(call).toBeDefined();
-  return call[0].token;
+  const mails = await sentMails();
+  expect(mails.length).toBeGreaterThan(0);
+  return tokenFromMail(mails.at(-1));
 }
 
 const loadWithResetHash = (id) => User.findById(id).select('+resetTokenHash');
@@ -43,11 +49,15 @@ beforeAll(async () => {
 beforeEach(() => {
   resetLoginLimiterForTests();
   resetPasswordResetLimiterForTests();
-  mailSpy = jest.spyOn(mailService, 'sendPasswordResetEmail');
+  // D239: the reset mail goes through the mail queue; a mock transport captures it (no network).
+  mailService.resetMailForTests();
+  mailService.setSendGapMsForTests(0);
+  transport = { sendMail: jest.fn().mockResolvedValue({}) };
+  mailService.setTransportForTests(transport);
 });
 
 afterEach(() => {
-  mailSpy.mockRestore();
+  mailService.resetMailForTests();
 });
 
 describe('POST /api/auth/forgot-password', () => {
@@ -61,15 +71,16 @@ describe('POST /api/auth/forgot-password', () => {
     expect(unknown.status).toBe(200);
     expect(known.body).toEqual({ data: { message: FORGOT_MESSAGE } });
     expect(unknown.body).toEqual(known.body);
-    expect(mailSpy).toHaveBeenCalledTimes(1);
-    expect(mailSpy.mock.calls[0][0].to).toBe(user.email);
+    const mails = await sentMails();
+    expect(mails).toHaveLength(1);
+    expect(mails[0].to).toBe(user.email);
   });
 
   it('never returns the token and stores only a different 64-hex SHA-256 hash', async () => {
     const user = await createUser();
 
     const res = await forgot(user.email);
-    const { token } = mailSpy.mock.calls[0][0];
+    const token = tokenFromMail((await sentMails())[0]);
 
     expect(token).toMatch(HEX_64);
     expect(JSON.stringify(res.body)).not.toContain(token);
@@ -92,7 +103,7 @@ describe('POST /api/auth/forgot-password', () => {
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ data: { message: FORGOT_MESSAGE } });
-    expect(mailSpy).not.toHaveBeenCalled();
+    expect(await sentMails()).toHaveLength(0);
     expect((await loadWithResetHash(user._id)).resetTokenHash).toBeUndefined();
   });
 
