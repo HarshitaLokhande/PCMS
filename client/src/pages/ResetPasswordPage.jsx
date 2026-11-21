@@ -39,7 +39,7 @@ function takeResetTokenFromHash() {
   return null
 }
 
-function discardResetToken() {
+function clearCachedResetToken() {
   hashTokenValue = null
 }
 
@@ -54,10 +54,16 @@ export default function ResetPasswordPage() {
 
   useEffect(() => {
     window.history.replaceState(null, '', window.location.pathname)
+    return () => {
+      // Strict Mode remounts in development; only clear for a real unmount in production (D248).
+      if (import.meta.env.PROD) {
+        clearCachedResetToken()
+      }
+    }
   }, [])
 
   function clearTokenFromState() {
-    discardResetToken()
+    clearCachedResetToken()
     setToken(null)
     setPassword('')
     setConfirmPassword('')
