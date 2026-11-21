@@ -28,3 +28,15 @@ export async function changePassword(currentPassword, newPassword) {
   )
   return data
 }
+
+// Returns { message }. Same answer whether the email exists (D32, D40).
+export async function forgotPassword(email) {
+  const { data } = await api.post('/auth/forgot-password', { email }, { auth: false })
+  return data
+}
+
+// Returns { message }. Body is only { token, password } (D237, D247).
+export async function resetPassword({ token, password }) {
+  const { data } = await api.post('/auth/reset-password', { token, password }, { auth: false })
+  return data
+}

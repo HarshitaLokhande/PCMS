@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { errorMessage, fieldErrors } from '../api/client.js'
 import AuthLayout from '../components/layout/AuthLayout.jsx'
 import { Alert, Button, Input, LoadingState } from '../components/ui'
@@ -79,6 +79,12 @@ export default function LoginPage() {
           onChange={(event) => setPassword(event.target.value)}
           error={errors.password}
         />
+        <Link
+          to="/forgot-password"
+          className="inline-flex min-h-10 w-fit items-center -mt-2 text-base font-medium text-blue-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+        >
+          Forgot password?
+        </Link>
         <Button type="submit" fullWidth loading={submitting}>
           {submitting ? 'Logging in...' : 'Log in'}
         </Button>

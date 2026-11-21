@@ -5,6 +5,8 @@ import { findRoute } from '../config/routes.js'
 const OTHER_TITLES = {
   '/login': 'Log in',
   '/register': 'Create account',
+  '/forgot-password': 'Forgot password',
+  '/reset-password': 'Reset password',
   '/forbidden': 'Access denied',
   '/dev/components': 'UI components',
 }

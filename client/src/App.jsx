@@ -17,6 +17,7 @@ import DriveDetailPage from './pages/DriveDetailPage.jsx'
 import DriveFormPage from './pages/DriveFormPage.jsx'
 import DrivesPage from './pages/DrivesPage.jsx'
 import ForbiddenPage from './pages/ForbiddenPage.jsx'
+import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx'
 import ImportStudentsPage from './pages/ImportStudentsPage.jsx'
 import InterviewStatusPage from './pages/InterviewStatusPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
@@ -27,6 +28,7 @@ import PlaceholderPage from './pages/PlaceholderPage.jsx'
 import ProfilePage from './pages/ProfilePage.jsx'
 import QueuePage from './pages/QueuePage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
+import ResetPasswordPage from './pages/ResetPasswordPage.jsx'
 import ResultsPage from './pages/ResultsPage.jsx'
 import ReviewsPage from './pages/ReviewsPage.jsx'
 import StudentsPage from './pages/StudentsPage.jsx'
@@ -68,6 +70,8 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route
             element={
               <ProtectedRoute>
