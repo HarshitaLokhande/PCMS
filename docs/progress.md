@@ -157,3 +157,19 @@ Known gaps: one server instance only (no adapter); Render free sleep drops socke
 the end-to-end live scenario run (apply, shortlist, interview, offer, debarment) and the live two-device queue test are
 still to be done before the viva; emails and analytics (Day 9).
 Next: Day 9 (analytics, email, audit viewer).
+
+## Day 9 (analytics, audit viewer, email, reminders): DONE
+Server: scoped analytics (placed students counted once, package from the final offer, placement percent over students who
+agreed, funnel from application history, by department, batch and company, drive progress and drive detail, coordinator
+workload); audit viewer with scope (admin all, PO their department's drives and people, coordinator own actions, secrets
+scrubbed, no write route); Nodemailer email (one message per recipient, plain text, seven notification types, queue with a
+daily cap, port 2525 for Render's free host, never sends to the pcms.demo demo addresses); password reset email with the
+token in the link fragment; hourly reminders (registration closing within 24 hours, offer choice deadline within 24 hours,
+one per person).
+Screens: Analytics page (cards, Recharts charts with tables, drive progress with details, workload), Audit log page (filters,
+table, details, read only), Audit history button on the drive page, forgot and reset password pages.
+Tests: 53 server suites, 1674 tests, all passing. Client build and lint pass. Decisions D229 to D247 in decisions.md.
+Known gaps: email needs the SMTP settings in Render and a real recipient address (the demo accounts are skipped); the
+reminder job can miss a window while the free host sleeps; the closing reminder emails only the first 100 recipients of an
+event; the full live scenario run is still to be done before the viva; Day 10 is next (resume, experiences, training).
+Next: Day 10 (support modules).
