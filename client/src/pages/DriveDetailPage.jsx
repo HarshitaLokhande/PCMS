@@ -319,11 +319,22 @@ export default function DriveDetailPage() {
         title={companyName}
         subtitle={drive.roleTitle || undefined}
         actions={
-          isStaff && (
-            <Button variant="secondary" onClick={() => setWhatsAppOpen(true)} className="w-full md:w-auto">
-              Copy WhatsApp message
-            </Button>
-          )
+          <>
+            {isStaff && (
+              <Button variant="secondary" onClick={() => setWhatsAppOpen(true)} className="w-full md:w-auto">
+                Copy WhatsApp message
+              </Button>
+            )}
+            {POLICY_ROLES.includes(user.role) && (
+              <ButtonLink
+                to={`/audit?drive=${encodeURIComponent(drive.id)}`}
+                variant="secondary"
+                className="w-full md:w-auto"
+              >
+                Audit history
+              </ButtonLink>
+            )}
+          </>
         }
       />
       <ul aria-label="Drive status" className="-mt-3 mb-6 flex flex-wrap gap-2">

@@ -4,7 +4,9 @@ import ProtectedRoute from './components/ProtectedRoute.jsx'
 import AppLayout from './components/layout/AppLayout.jsx'
 import { CHANGE_PASSWORD_PATH, routes } from './config/routes.js'
 import { AuthProvider } from './context/AuthContext.jsx'
+import AnalyticsPage from './pages/AnalyticsPage.jsx'
 import ApplicationsPage from './pages/ApplicationsPage.jsx'
+import AuditLogPage from './pages/AuditLogPage.jsx'
 import ChangePasswordPage from './pages/ChangePasswordPage.jsx'
 import CompaniesPage from './pages/CompaniesPage.jsx'
 import ComponentsPage from './pages/ComponentsPage.jsx'
@@ -48,6 +50,8 @@ const BUILT_PAGES = {
   '/queue': QueuePage,
   '/interview-status': InterviewStatusPage,
   '/notifications': NotificationsPage,
+  '/analytics': AnalyticsPage,
+  '/audit': AuditLogPage,
   [CHANGE_PASSWORD_PATH]: ChangePasswordPage,
 }
 
