@@ -17,6 +17,7 @@ const interviewRoutes = require('./interviewRoutes');
 const analyticsRoutes = require('./analyticsRoutes');
 const auditRoutes = require('./auditRoutes');
 const experienceRoutes = require('./experienceRoutes');
+const resumeRoutes = require('./resumeRoutes');
 
 const router = express.Router();
 
@@ -38,5 +39,6 @@ router.use('/interviews', interviewRoutes);
 router.use('/analytics', analyticsRoutes);
 router.use('/audit', auditRoutes);
 router.use('/experiences', experienceRoutes);
+router.use('/resume', resumeRoutes);
 
 module.exports = router;

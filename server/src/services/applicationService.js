@@ -441,4 +441,5 @@ module.exports = {
   resolveReview,
   listReviews,
   listDriveApplicants,
+  loadEvaluableDrive,
 };
