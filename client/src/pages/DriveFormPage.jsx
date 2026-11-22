@@ -37,7 +37,7 @@ async function loadFormData(id, options) {
     sessions: sessions.items,
     programmes: programmes.items,
     departments: departments.items,
-    policyDays: policy.registrationWindowDays,
+    policyDays: policy.find((row) => row.key === 'registrationWindowDays')?.value,
     drive,
   }
 }

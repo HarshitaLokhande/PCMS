@@ -67,7 +67,7 @@ export const routes = [
   { path: '/analytics', title: 'Analytics', roles: ['admin', 'po', 'coordinator'], builtOn: 'Day 9' },
   { path: '/audit', title: 'Audit log', roles: ['admin', 'po', 'coordinator'], builtOn: 'Day 9' },
   { path: '/org', title: 'Organization', roles: ['admin', 'po'], builtOn: 'Admin A1' },
-  { path: '/policy', title: 'Policy', roles: ['admin', 'po'], builtOn: LATER },
+  { path: '/policy', title: 'Policy', roles: ['admin', 'po'], builtOn: 'Admin A2' },
   { path: '/accounts', title: 'Accounts', roles: ['admin', 'po'], builtOn: LATER },
   { path: CHANGE_PASSWORD_PATH, title: 'Change password', roles: ROLES, builtOn: 'Day 2', inSidebar: false },
 ]

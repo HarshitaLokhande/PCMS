@@ -159,7 +159,10 @@ export default function DriveDetailPage() {
     if (!readsPolicy) return undefined
     const controller = new AbortController()
     listPolicy({ signal: controller.signal })
-      .then((policy) => setReopenPolicy({ loading: false, value: policy.registrationReopen ?? null, error: '' }))
+      .then((policy) => {
+        const row = policy.find((item) => item.key === 'registrationReopen')
+        setReopenPolicy({ loading: false, value: row?.value ?? null, error: '' })
+      })
       .catch((error) => {
         if (controller.signal.aborted || error?.name === 'AbortError') return
         setReopenPolicy({

@@ -27,6 +27,7 @@ import NotificationsPage from './pages/NotificationsPage.jsx'
 import OffersPage from './pages/OffersPage.jsx'
 import OrganizationPage from './pages/OrganizationPage.jsx'
 import PlaceholderPage from './pages/PlaceholderPage.jsx'
+import PolicyPage from './pages/PolicyPage.jsx'
 import ProfilePage from './pages/ProfilePage.jsx'
 import QueuePage from './pages/QueuePage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
@@ -62,6 +63,7 @@ const BUILT_PAGES = {
   '/analytics': AnalyticsPage,
   '/audit': AuditLogPage,
   '/org': OrganizationPage,
+  '/policy': PolicyPage,
   [CHANGE_PASSWORD_PATH]: ChangePasswordPage,
 }
 
