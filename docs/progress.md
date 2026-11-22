@@ -173,3 +173,18 @@ Known gaps: email needs the SMTP settings in Render and a real recipient address
 reminder job can miss a window while the free host sleeps; the closing reminder emails only the first 100 recipients of an
 event; the full live scenario run is still to be done before the viva; Day 10 is next (resume, experiences, training).
 Next: Day 10 (support modules).
+
+## Day 10 (support modules): DONE
+Server: interview experiences (students submit plain-text entries, moderators approve, reject or anonymize; students see
+only approved entries; PO moderates only students in scope; audit EXPERIENCE_MODERATED); resume (PDF read in memory only,
+2 MB, 10 pages, 10 second limit, 10 uploads an hour, text kept only on the student's own profile and never returned,
+keyword and synonym skill detection as the synopsis says, skills confirmed by the student, job match against the drive's
+required skills, never affects eligibility); training sessions (create and edit by admin and training, register and cancel
+with an atomic seat limit, bulk attendance, PO counts limited to scope).
+Screens: Interview experiences (browse, share, my entries, moderation), Resume and skills (upload, suggested skills,
+confirm, delete, job match), Training sessions (student cards, staff table with attendees dialog, PO summary).
+Tests: 60 server suites, 1740 tests, all passing. Client build passes. Decisions D249 to D266 in decisions.md.
+Known gaps: resume detection can miss skills outside the dictionary (a pretrained model is the planned extension, D256);
+no reordering or editing of submitted experiences; training has no notifications or audit; the full live scenario run
+(apply, shortlist, interview, offer, debarment) is still to be done before the viva.
+Next: Day 11 (hardening and security tests).
