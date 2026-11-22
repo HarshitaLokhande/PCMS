@@ -222,3 +222,27 @@ export function experienceStatusLabel(status) {
 export function experienceStatusTone(status) {
   return EXPERIENCE_STATUSES[status]?.tone ?? 'grey'
 }
+
+// D265: student training session badges.
+const TRAINING_STATUSES = {
+  Attended: { label: 'Attended', tone: 'green' },
+  Registered: { label: 'Registered', tone: 'blue' },
+  Full: { label: 'Full', tone: 'amber' },
+  Open: { label: 'Open', tone: 'green' },
+}
+
+export function trainingStatusLabel(status) {
+  return TRAINING_STATUSES[status]?.label ?? (status ? String(status) : '-')
+}
+
+export function trainingStatusTone(status) {
+  return TRAINING_STATUSES[status]?.tone ?? 'grey'
+}
+
+export function trainingAttendanceLabel(attended) {
+  return attended === true ? 'Present' : 'Absent'
+}
+
+export function trainingAttendanceTone(attended) {
+  return attended === true ? 'green' : 'grey'
+}

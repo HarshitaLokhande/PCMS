@@ -58,7 +58,12 @@ export const routes = [
     roles: ['student', 'admin', 'po', 'training'],
     builtOn: 'Day 10',
   },
-  { path: '/training', title: 'Training', roles: ['admin', 'training', 'student'], builtOn: 'Day 10' },
+  {
+    path: '/training',
+    title: 'Training',
+    roles: ['student', 'admin', 'po', 'training'],
+    builtOn: 'Day 10',
+  },
   { path: '/analytics', title: 'Analytics', roles: ['admin', 'po', 'coordinator'], builtOn: 'Day 9' },
   { path: '/audit', title: 'Audit log', roles: ['admin', 'po', 'coordinator'], builtOn: 'Day 9' },
   { path: '/org', title: 'Organization', roles: ['admin', 'po'], builtOn: LATER },

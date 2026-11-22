@@ -31,8 +31,10 @@ import QueuePage from './pages/QueuePage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
 import ResetPasswordPage from './pages/ResetPasswordPage.jsx'
 import ResultsPage from './pages/ResultsPage.jsx'
+import ResumePage from './pages/ResumePage.jsx'
 import ReviewsPage from './pages/ReviewsPage.jsx'
 import StudentsPage from './pages/StudentsPage.jsx'
+import TrainingPage from './pages/TrainingPage.jsx'
 
 const BUILT_PAGES = {
   '/dashboard': DashboardPage,
@@ -53,7 +55,9 @@ const BUILT_PAGES = {
   '/queue': QueuePage,
   '/interview-status': InterviewStatusPage,
   '/notifications': NotificationsPage,
+  '/resume': ResumePage,
   '/experiences': ExperiencesPage,
+  '/training': TrainingPage,
   '/analytics': AnalyticsPage,
   '/audit': AuditLogPage,
   [CHANGE_PASSWORD_PATH]: ChangePasswordPage,
