@@ -4,8 +4,6 @@ import { ROLES } from '../utils/roles.js'
 // Single source of truth for app routes and the sidebar (D45). Sidebar order follows this list.
 // inSidebar: false keeps a guarded route out of the sidebar (D71); sidebarRoles limits the sidebar link to those roles.
 // Hiding a link is only a convenience: the server checks every request.
-const LATER = 'a later day (the API is ready)'
-
 export const CHANGE_PASSWORD_PATH = '/change-password'
 
 export const routes = [
@@ -68,7 +66,7 @@ export const routes = [
   { path: '/audit', title: 'Audit log', roles: ['admin', 'po', 'coordinator'], builtOn: 'Day 9' },
   { path: '/org', title: 'Organization', roles: ['admin', 'po'], builtOn: 'Admin A1' },
   { path: '/policy', title: 'Policy', roles: ['admin', 'po'], builtOn: 'Admin A2' },
-  { path: '/accounts', title: 'Accounts', roles: ['admin', 'po'], builtOn: LATER },
+  { path: '/accounts', title: 'Accounts', roles: ['admin', 'po'], builtOn: 'Admin A3' },
   { path: CHANGE_PASSWORD_PATH, title: 'Change password', roles: ROLES, builtOn: 'Day 2', inSidebar: false },
 ]
 

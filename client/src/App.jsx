@@ -4,6 +4,7 @@ import ProtectedRoute from './components/ProtectedRoute.jsx'
 import AppLayout from './components/layout/AppLayout.jsx'
 import { CHANGE_PASSWORD_PATH, routes } from './config/routes.js'
 import { AuthProvider } from './context/AuthContext.jsx'
+import AccountsPage from './pages/AccountsPage.jsx'
 import AnalyticsPage from './pages/AnalyticsPage.jsx'
 import ApplicationsPage from './pages/ApplicationsPage.jsx'
 import AuditLogPage from './pages/AuditLogPage.jsx'
@@ -64,6 +65,7 @@ const BUILT_PAGES = {
   '/audit': AuditLogPage,
   '/org': OrganizationPage,
   '/policy': PolicyPage,
+  '/accounts': AccountsPage,
   [CHANGE_PASSWORD_PATH]: ChangePasswordPage,
 }
 
