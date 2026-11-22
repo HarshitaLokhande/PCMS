@@ -10,6 +10,7 @@ import {
 } from 'recharts'
 import { ApiError, errorMessage } from '../api/client.js'
 import { getDriveDetail, getOverview, getWorkload, listDrives } from '../api/analytics.js'
+import { listSessions } from '../api/sessions.js'
 import {
   Alert,
   Badge,
@@ -121,18 +122,41 @@ function ChartBlock({ title, note, data, bars, tableColumns, tableRows, allowDec
   )
 }
 
-function OverviewSection({ role, reloadKey }) {
+function batchesFromEligible(sessions, sessionId) {
+  const selected = sessions.find((session) => String(session._id) === String(sessionId))
+  return [...(selected?.eligibleBatches ?? [])]
+    .sort((a, b) => a - b)
+    .map((year) => ({ value: String(year), label: String(year) }))
+}
+
+function batchesFromByBatch(byBatch) {
+  return [...(byBatch ?? [])]
+    .map((row) => Number(row.batch))
+    .filter((year) => Number.isFinite(year))
+    .sort((a, b) => a - b)
+    .map((year) => ({ value: String(year), label: String(year) }))
+}
+
+function OverviewSection({
+  role,
+  reloadKey,
+  sessions,
+  sessionsFailed,
+  sessionId,
+  onSessionIdChange,
+}) {
   const [batch, setBatch] = useState('')
   const [departmentId, setDepartmentId] = useState('')
-  const [filterOptions, setFilterOptions] = useState({ batches: [], departments: [] })
+  const [filterOptions, setFilterOptions] = useState({ departments: [], batchesFromOverview: [] })
   const [state, setState] = useState({ key: null, data: null, error: '' })
 
-  const requestKey = `${batch}|${departmentId}|${reloadKey}`
+  const requestKey = `${sessionId}|${batch}|${departmentId}|${reloadKey}`
   const isAdmin = role === 'admin'
 
   useEffect(() => {
     const controller = new AbortController()
     const params = {}
+    if (sessionId) params.sessionId = sessionId
     if (batch) params.batch = Number(batch)
     if (departmentId) params.departmentId = departmentId
 
@@ -141,17 +165,17 @@ function OverviewSection({ role, reloadKey }) {
         if (controller.signal.aborted) return
         if (!batch && !departmentId) {
           setFilterOptions({
-            batches: (data?.byBatch ?? []).map((row) => ({
-              value: String(row.batch),
-              label: String(row.batch),
-            })),
             departments: (data?.byDepartment ?? []).map((row) => ({
               value: String(row.departmentId),
               label: row.name || String(row.departmentId),
             })),
+            batchesFromOverview: batchesFromByBatch(data?.byBatch),
           })
         }
         setState({ key: requestKey, data, error: '' })
+        if (!sessionId && data?.session?.id) {
+          onSessionIdChange(String(data.session.id))
+        }
       })
       .catch((error) => {
         if (controller.signal.aborted || error?.name === 'AbortError') return
@@ -159,13 +183,31 @@ function OverviewSection({ role, reloadKey }) {
       })
 
     return () => controller.abort()
-  }, [batch, departmentId, reloadKey, requestKey])
+  }, [sessionId, batch, departmentId, reloadKey, requestKey, onSessionIdChange])
 
   const loading = state.key !== requestKey
   const data = state.key === requestKey ? state.data : null
   const error = state.key === requestKey ? state.error : ''
 
-  const batchOptions = [{ value: '', label: 'All batches' }, ...filterOptions.batches]
+  const listedSessionOptions = sessions.map((session) => ({
+    value: String(session._id),
+    label: session.name,
+  }))
+  const sessionMissingFromList =
+    Boolean(sessionId) &&
+    data?.session?.id &&
+    String(data.session.id) === String(sessionId) &&
+    !listedSessionOptions.some((option) => option.value === String(sessionId))
+  const sessionOptions = sessionMissingFromList
+    ? [{ value: String(data.session.id), label: data.session.name }, ...listedSessionOptions]
+    : listedSessionOptions
+
+  const batchChoices = sessionsFailed
+    ? filterOptions.batchesFromOverview.length > 0
+      ? filterOptions.batchesFromOverview
+      : batchesFromByBatch(data?.byBatch)
+    : batchesFromEligible(sessions, sessionId)
+  const batchOptions = [{ value: '', label: 'All batches' }, ...batchChoices]
   const departmentOptions = [{ value: '', label: 'All departments' }, ...filterOptions.departments]
 
   const totals = data?.totals
@@ -202,9 +244,21 @@ function OverviewSection({ role, reloadKey }) {
     : []
   const funnelChart = funnelRows.some((row) => row.count > 0) ? funnelRows : []
 
+  function handleSessionChange(event) {
+    onSessionIdChange(event.target.value)
+    setBatch('')
+  }
+
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+        <Select
+          label="Session"
+          value={sessionId}
+          onChange={handleSessionChange}
+          options={sessionOptions}
+          placeholder={sessionId ? undefined : 'Select a session'}
+        />
         <Select
           label="Batch"
           value={batch}
@@ -220,6 +274,12 @@ function OverviewSection({ role, reloadKey }) {
           />
         )}
       </div>
+
+      {sessionsFailed && (
+        <Alert tone="warning">
+          <p>Session list could not be loaded. Batch years are taken from the overview figures.</p>
+        </Alert>
+      )}
 
       {loading && (
         <Card>
@@ -463,13 +523,13 @@ function DriveDetailDialog({ driveId, onClose }) {
   )
 }
 
-function DriveProgressSection({ reloadKey }) {
+function DriveProgressSection({ reloadKey, sessionId }) {
   const [status, setStatus] = useState('')
   const [pageState, setPageState] = useState({ filterKey: null, page: 1 })
   const [result, setResult] = useState({ key: null, items: [], meta: null, error: '' })
   const [detailId, setDetailId] = useState(null)
 
-  const filterKey = status
+  const filterKey = `${sessionId ?? ''}|${status}`
   if (pageState.filterKey !== filterKey) setPageState({ filterKey, page: 1 })
   const page = pageState.filterKey === filterKey ? pageState.page : 1
   const requestKey = `${filterKey}|${page}|${reloadKey}`
@@ -478,6 +538,7 @@ function DriveProgressSection({ reloadKey }) {
     const controller = new AbortController()
     const params = { page, limit: PAGE_SIZE }
     if (status) params.status = status
+    if (sessionId) params.sessionId = sessionId
     listDrives(params, { signal: controller.signal })
       .then(({ items, meta }) => {
         if (controller.signal.aborted) return
@@ -488,7 +549,7 @@ function DriveProgressSection({ reloadKey }) {
         setResult({ key: requestKey, items: [], meta: null, error: errorMessage(error) })
       })
     return () => controller.abort()
-  }, [status, page, reloadKey, requestKey])
+  }, [status, sessionId, page, reloadKey, requestKey])
 
   const loading = result.key !== requestKey
   const items = result.key === requestKey ? result.items : []
@@ -732,7 +793,7 @@ function WorkloadSection({ reloadKey }) {
   )
 }
 
-// ANA-1 to ANA-4, ANA-5, EXT-1 / D229 to D234, D238, D246. No student-level data; no rejection charts.
+// ANA-1 to ANA-4, ANA-5, EXT-1 / D229 to D234, D238, D246, D267. No student-level data; no rejection charts.
 export default function AnalyticsPage() {
   const { user } = useAuth()
   const role = user?.role
@@ -741,6 +802,27 @@ export default function AnalyticsPage() {
   const showDriveProgress = DRIVE_PROGRESS_ROLES.has(role)
 
   const [reloadKey, setReloadKey] = useState(0)
+  const [sessions, setSessions] = useState([])
+  const [sessionsFailed, setSessionsFailed] = useState(false)
+  const [sessionId, setSessionId] = useState('')
+
+  // Admin and PO only: sessions list once on open (newest startDate first from the API). Coordinator must not call it (D267).
+  useEffect(() => {
+    if (!showOverview) return undefined
+    const controller = new AbortController()
+    listSessions({ signal: controller.signal })
+      .then(({ items }) => {
+        if (controller.signal.aborted) return
+        setSessions(items ?? [])
+        setSessionsFailed(false)
+      })
+      .catch((error) => {
+        if (controller.signal.aborted || error?.name === 'AbortError') return
+        setSessions([])
+        setSessionsFailed(true)
+      })
+    return () => controller.abort()
+  }, [showOverview])
 
   return (
     <>
@@ -759,8 +841,22 @@ export default function AnalyticsPage() {
       />
 
       <div className="space-y-6">
-        {showOverview && <OverviewSection role={role} reloadKey={reloadKey} />}
-        {showDriveProgress && <DriveProgressSection reloadKey={reloadKey} />}
+        {showOverview && (
+          <OverviewSection
+            role={role}
+            reloadKey={reloadKey}
+            sessions={sessions}
+            sessionsFailed={sessionsFailed}
+            sessionId={sessionId}
+            onSessionIdChange={setSessionId}
+          />
+        )}
+        {showDriveProgress && (
+          <DriveProgressSection
+            reloadKey={reloadKey}
+            sessionId={showOverview ? sessionId : undefined}
+          />
+        )}
         {showWorkload && <WorkloadSection reloadKey={reloadKey} />}
         {!showOverview && !showDriveProgress && !showWorkload && (
           <Card>

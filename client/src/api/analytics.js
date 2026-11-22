@@ -12,11 +12,12 @@ export async function getOverview({ batch, departmentId, sessionId } = {}, optio
   return data
 }
 
-export async function listDrives({ page, limit, status } = {}, options) {
+export async function listDrives({ page, limit, status, sessionId } = {}, options) {
   const params = {}
   if (page != null) params.page = page
   if (limit != null) params.limit = limit
   if (status) params.status = status
+  if (sessionId) params.sessionId = sessionId
   const { data, meta } = await api.get(`/analytics/drives${queryString(params)}`, options)
   return { items: data ?? [], meta }
 }
