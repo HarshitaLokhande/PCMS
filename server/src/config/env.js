@@ -22,6 +22,15 @@ function readPositiveInt(name, fallback) {
   return value;
 }
 
+// Optional knobs (D276): a bad value falls back to the default and never aborts start.
+function readOptionalPositiveInt(name, fallback) {
+  const raw = read(name, undefined);
+  if (raw === undefined) return fallback;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value <= 0) return fallback;
+  return value;
+}
+
 const missing = REQUIRED.filter((name) => read(name, undefined) === undefined);
 if (missing.length > 0) {
   throw new Error(`Missing required environment variables: ${missing.join(', ')}`);
@@ -60,6 +69,8 @@ const config = Object.freeze({
   jwtExpiresIn: read('JWT_EXPIRES_IN', '1d'),
   clientUrl: read('CLIENT_URL'),
   policyCacheTtlSeconds: readPositiveInt('POLICY_CACHE_TTL_SECONDS', 300),
+  rateLimitMax: readOptionalPositiveInt('RATE_LIMIT_MAX', 6000),
+  rateLimitWindowMinutes: readOptionalPositiveInt('RATE_LIMIT_WINDOW_MINUTES', 15),
   mail,
 });
 

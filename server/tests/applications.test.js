@@ -590,13 +590,17 @@ describe('POST /api/drives/:id/apply (APP-1 to APP-4, B.1, D117, D118)', () => {
     const unverified = await createStudent({ verified: false });
     const drive = await createDrive({ targets: [storedTarget(otherProgramme), storedTarget(programme)] });
 
-    const res = await applyTo(unverified, drive._id, {
+    const smuggled = await applyTo(unverified, drive._id, {
       status: 'Selected',
       review: { status: 'Approved' },
       targetIndex: 0,
       verified: true,
       eligibilityResult: { status: 'Eligible', reasons: [] },
     });
+    // D277: apply body is strict; client-controlled status fields are refused (was strip-only).
+    expect(smuggled.status).toBe(400);
+
+    const res = await applyTo(unverified, drive._id);
     expect(res.status).toBe(201);
     expect(res.body.data.application).toMatchObject({
       status: 'Applied',

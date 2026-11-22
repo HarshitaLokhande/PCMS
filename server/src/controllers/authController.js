@@ -15,6 +15,7 @@ const login = asyncHandler(async (req, res) => {
 });
 
 const me = asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
   const user = await authService.getMe(req.user.id);
   return ok(res, { user });
 });

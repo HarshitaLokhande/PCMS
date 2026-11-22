@@ -21,29 +21,29 @@ function mapError(err) {
       details: formatZodIssues(err.issues),
     };
   }
+  // NFR-4 / blueprint item 8: never name a model, field path or index.
   if (err instanceof mongoose.Error.ValidationError) {
     return {
       status: 400,
       code: 'VALIDATION_ERROR',
       message: 'Validation failed',
-      details: Object.values(err.errors).map((e) => ({ path: e.path, message: e.message })),
+      details: [],
     };
   }
   if (err instanceof mongoose.Error.CastError) {
     return {
       status: 400,
       code: 'VALIDATION_ERROR',
-      message: `Invalid value for ${err.path}`,
-      details: [{ path: err.path, message: 'Invalid value' }],
+      message: 'Invalid identifier',
+      details: [],
     };
   }
   if (err && err.code === 11000) {
-    const fields = Object.keys(err.keyValue || err.keyPattern || {});
     return {
       status: 409,
       code: 'CONFLICT',
-      message: 'A record with the same value already exists',
-      details: fields.length ? fields.map((path) => ({ path, message: 'Already exists' })) : null,
+      message: 'A record with this value already exists',
+      details: [],
     };
   }
   if (err instanceof JsonWebTokenError) {
@@ -90,9 +90,16 @@ function errorHandler(err, req, res, next) {
     });
   }
 
+  if (config.nodeEnv === 'production') {
+    return res.status(500).json({
+      code: 'INTERNAL_SERVER_ERROR',
+      message: GENERIC_MESSAGE,
+    });
+  }
+
   return res.status(500).json({
     code: 'INTERNAL_SERVER_ERROR',
-    message: config.nodeEnv === 'production' ? GENERIC_MESSAGE : (err && err.message) || GENERIC_MESSAGE,
+    message: (err && err.message) || GENERIC_MESSAGE,
     details: null,
   });
 }

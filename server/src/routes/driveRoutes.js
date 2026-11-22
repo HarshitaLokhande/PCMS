@@ -3,6 +3,7 @@ const validate = require('../middleware/validate');
 const authenticate = require('../middleware/authenticate');
 const requireRole = require('../middleware/requireRole');
 const { csvUpload } = require('../middleware/csvUpload');
+const { z } = require('zod');
 const {
   idParamsSchema,
   listDrivesQuerySchema,
@@ -19,6 +20,7 @@ const applications = require('../controllers/applicationController');
 const offers = require('../controllers/offerController');
 
 const router = express.Router();
+const emptyQuerySchema = z.strictObject({});
 
 const READ_ROLES = ['admin', 'po', 'coordinator', 'volunteer', 'student'];
 
@@ -90,7 +92,7 @@ router.get(
   '/:id/offers',
   authenticate,
   requireRole('admin', 'po', 'coordinator'),
-  validate({ params: idParamsSchema }),
+  validate({ params: idParamsSchema, query: emptyQuerySchema }),
   offers.listDriveOffers
 );
 

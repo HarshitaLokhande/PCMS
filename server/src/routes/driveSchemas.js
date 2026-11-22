@@ -140,8 +140,8 @@ const updateDriveSchema = z
 const reasonField = z.string().trim().min(5).max(500);
 
 const emptyBodySchema = z.strictObject({});
-// D117: the server picks the target and every status; anything sent is dropped.
-const applyBodySchema = z.object({});
+// D117 / D277: the server picks the target and every status; extra keys are refused.
+const applyBodySchema = z.strictObject({});
 const reopenDriveSchema = z.strictObject({ reason: reasonField, registrationClosesAt: dateTimeField });
 const unlockCriteriaSchema = z.strictObject({ reason: reasonField });
 

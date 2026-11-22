@@ -3,10 +3,30 @@ const { formatZodIssues } = require('../utils/zodIssues');
 
 const PARTS = ['body', 'query', 'params'];
 
+// NFR-2 / D277: reject Mongo operators in query objects (role[$ne]=x → { role: { $ne: 'x' } }).
+function rejectQueryOperators(query) {
+  for (const [key, value] of Object.entries(query || {})) {
+    if (key.includes('$')) {
+      return [{ path: `query.${key}`, message: 'Invalid query' }];
+    }
+    if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+      return [{ path: `query.${key}`, message: 'Invalid query' }];
+    }
+  }
+  return null;
+}
+
 function validate(schemas = {}) {
   return (req, res, next) => {
     const validated = {};
     const details = [];
+
+    if (schemas.query) {
+      const operatorDetails = rejectQueryOperators(req.query);
+      if (operatorDetails) {
+        throw badRequest('Validation failed', operatorDetails);
+      }
+    }
 
     for (const part of PARTS) {
       const schema = schemas[part];
