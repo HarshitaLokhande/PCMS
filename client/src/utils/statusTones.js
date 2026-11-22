@@ -207,3 +207,18 @@ export function notificationTone(notification) {
   if (!pattern) return null
   return pattern.test(String(notification.message ?? '')) ? 'amber' : 'green'
 }
+
+// D262: interview experience moderation statuses (tones match Pending / Approved / Rejected elsewhere).
+const EXPERIENCE_STATUSES = {
+  Pending: { label: 'Waiting for review', tone: 'amber' },
+  Approved: { label: 'Visible to students', tone: 'green' },
+  Rejected: { label: 'Not approved by the moderators', tone: 'red' },
+}
+
+export function experienceStatusLabel(status) {
+  return EXPERIENCE_STATUSES[status]?.label ?? (status ? String(status) : '-')
+}
+
+export function experienceStatusTone(status) {
+  return EXPERIENCE_STATUSES[status]?.tone ?? 'grey'
+}

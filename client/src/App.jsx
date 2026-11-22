@@ -16,6 +16,7 @@ import DeclarationPage from './pages/DeclarationPage.jsx'
 import DriveDetailPage from './pages/DriveDetailPage.jsx'
 import DriveFormPage from './pages/DriveFormPage.jsx'
 import DrivesPage from './pages/DrivesPage.jsx'
+import ExperiencesPage from './pages/ExperiencesPage.jsx'
 import ForbiddenPage from './pages/ForbiddenPage.jsx'
 import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx'
 import ImportStudentsPage from './pages/ImportStudentsPage.jsx'
@@ -52,6 +53,7 @@ const BUILT_PAGES = {
   '/queue': QueuePage,
   '/interview-status': InterviewStatusPage,
   '/notifications': NotificationsPage,
+  '/experiences': ExperiencesPage,
   '/analytics': AnalyticsPage,
   '/audit': AuditLogPage,
   [CHANGE_PASSWORD_PATH]: ChangePasswordPage,
