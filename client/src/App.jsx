@@ -25,6 +25,7 @@ import LoginPage from './pages/LoginPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 import NotificationsPage from './pages/NotificationsPage.jsx'
 import OffersPage from './pages/OffersPage.jsx'
+import OrganizationPage from './pages/OrganizationPage.jsx'
 import PlaceholderPage from './pages/PlaceholderPage.jsx'
 import ProfilePage from './pages/ProfilePage.jsx'
 import QueuePage from './pages/QueuePage.jsx'
@@ -60,6 +61,7 @@ const BUILT_PAGES = {
   '/training': TrainingPage,
   '/analytics': AnalyticsPage,
   '/audit': AuditLogPage,
+  '/org': OrganizationPage,
   [CHANGE_PASSWORD_PATH]: ChangePasswordPage,
 }
 
