@@ -188,3 +188,11 @@ Known gaps: resume detection can miss skills outside the dictionary (a pretraine
 no reordering or editing of submitted experiences; training has no notifications or audit; the full live scenario run
 (apply, shortlist, interview, offer, debarment) is still to be done before the viva.
 Next: Day 11 (hardening and security tests).
+## Admin screens (A1 to A3) and follow-ups: DONE
+Screens: Organization (departments, categories, programmes, sessions; a PO writes only programmes of their department),
+Policy (16 settings in six groups, edit with a reason, fixed settings marked, history link to the audit log), Staff accounts
+(create with a one-time temporary password, edit, deactivate; role never changes), Analytics session and batch selectors.
+No placeholder pages are left. Decisions D267 to D274 in decisions.md.
+Known gaps: four set-state-in-effect lint warnings (resume and training files); Excel import; the full live scenario run for
+Days 5 to 10; the Day 11 and Day 12 work.
+Next: Day 11 (hardening and security tests).
