@@ -15,5 +15,6 @@ const panelSchema = new mongoose.Schema(
 );
 
 panelSchema.index({ roundId: 1 });
+panelSchema.index({ driveId: 1 });
 
 module.exports = mongoose.model('Panel', panelSchema);

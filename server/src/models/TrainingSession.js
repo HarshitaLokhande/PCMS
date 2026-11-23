@@ -31,4 +31,6 @@ const trainingSessionSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+trainingSessionSchema.index({ 'schedule.end': 1 });
+
 module.exports = mongoose.model('TrainingSession', trainingSessionSchema);

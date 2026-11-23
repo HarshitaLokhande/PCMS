@@ -35,5 +35,6 @@ const offerSchema = new mongoose.Schema(
 
 offerSchema.index({ studentId: 1, status: 1 });
 offerSchema.index({ studentId: 1, driveId: 1 }, { unique: true });
+offerSchema.index({ driveId: 1 });
 
 module.exports = mongoose.model('Offer', offerSchema);
