@@ -8,7 +8,11 @@
     "start": "node index.js",
     "test": "cross-env NODE_ENV=test jest --runInBand",
     "test:scenarios": "cross-env NODE_ENV=test jest tests/scenarios.test.js --runInBand --verbose",
-    "seed": "node scripts/seed.js"
+    "seed": "node scripts/seed.js",
+    "scan:secrets": "node scripts/scanSecrets.js",
+    "seed:load": "node scripts/seedLoad.js --yes",
+    "seed:load:remove": "node scripts/removeLoad.js --yes",
+    "load:test": "node scripts/loadTest.js"
   },
   "keywords": [],
   "author": "",
