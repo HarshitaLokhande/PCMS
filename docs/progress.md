@@ -196,3 +196,17 @@ No placeholder pages are left. Decisions D267 to D274 in decisions.md.
 Known gaps: four set-state-in-effect lint warnings (resume and training files); Excel import; the full live scenario run for
 Days 5 to 10; the Day 11 and Day 12 work.
 Next: Day 11 (hardening and security tests).
+
+## Day 11 (hardening): DONE
+Server: a general rate limit on every API route plus a registration limit; a route inventory test (every route needs a token);
+operator and prototype injection tests, forbidden field tests, header, CORS and error sanitization tests; an IDOR sweep;
+token tampering tests; a client safety scan; index usage tests (six indexes added); the 11 demo scenarios as one automated
+suite; scripts for a secret scan, a load seed and a load test (development database only); Vercel security headers with a
+report-only content security policy.
+Weaknesses found and fixed: CORS reflection, silent query operators, a list route without a query schema, apply accepting
+smuggled fields, a missing no-store header, leaking Mongoose messages, a case-sensitive Bearer scheme, combined
+Authorization headers.
+Tests: 75 server suites, 1806 tests, all passing. Decisions D275 to D289 in decisions.md.
+Known gaps: a token stays valid after a password change until it expires; rate limit counters live per server instance; the
+free host sleeps; the content security policy is report-only; the full live scenario run is still to be done.
+Next: Day 12 (full run, offline Plan B, final documents, viva).
