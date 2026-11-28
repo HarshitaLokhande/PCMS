@@ -122,6 +122,7 @@ function OfferCard({ offer, choice, onAction }) {
 
 export default function OffersPage() {
   const { user } = useAuth()
+  const studentId = user?.id ?? user?._id
   const [reloadKey, setReloadKey] = useState(0)
   const [result, setResult] = useState({ key: null, offers: [], choice: null, error: '' })
   const [dialog, setDialog] = useState(null)
@@ -130,17 +131,18 @@ export default function OffersPage() {
   const requestKey = String(reloadKey)
 
   useEffect(() => {
+    if (!studentId) return undefined
     const controller = new AbortController()
-    listStudentOffers(user.id, { signal: controller.signal })
+    listStudentOffers(studentId, { signal: controller.signal })
       .then(({ offers, choice }) => setResult({ key: requestKey, offers, choice, error: '' }))
       .catch((error) => {
         if (controller.signal.aborted || error?.name === 'AbortError') return
         setResult({ key: requestKey, offers: [], choice: null, error: errorMessage(error) })
       })
     return () => controller.abort()
-  }, [user.id, requestKey])
+  }, [studentId, requestKey])
 
-  const loading = result.key !== requestKey
+  const loading = !studentId || result.key !== requestKey
   const choice = result.choice
 
   function openAction(offer, action) {
