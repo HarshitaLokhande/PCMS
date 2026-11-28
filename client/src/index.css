@@ -72,7 +72,7 @@
   --text-badge--line-height: 1.25;
   --text-sidebar: 0.9375rem;
   --text-sidebar--line-height: 1.4;
-  --text-sidebar-group: 0.75rem;
+  --text-sidebar-group: 0.8125rem;
   --text-sidebar-group--line-height: 1.3;
 
   --font-weight-page-title: 700;
@@ -95,7 +95,7 @@
   --tracking-table-header: 0.04em;
   --tracking-badge: 0.01em;
   --tracking-sidebar: 0;
-  --tracking-sidebar-group: 0.06em;
+  --tracking-sidebar-group: 0.08em;
 }
 
 body {
@@ -396,7 +396,7 @@ a.btn-motion:active {
   box-shadow: var(--shadow-card);
 }
 
-/* Sidebar links: light nav, coral active pill + label shift (D317) */
+/* Sidebar links: dark nav, coral active pill + label shift (D319) */
 .sidebar-link {
   position: relative;
   display: flex;
@@ -409,7 +409,7 @@ a.btn-motion:active {
   font-weight: var(--font-weight-sidebar);
   letter-spacing: var(--tracking-sidebar);
   overflow-wrap: anywhere;
-  color: var(--color-ink);
+  color: var(--color-surface);
   transition-property: background-color, color, font-weight;
   transition-duration: 150ms;
   transition-timing-function: ease;
@@ -421,7 +421,7 @@ a.btn-motion:active {
 }
 
 .sidebar-link:hover {
-  background: var(--color-primary-50);
+  background: var(--color-primary-700);
 }
 
 .sidebar-link:hover .sidebar-link-label {
@@ -436,7 +436,7 @@ a.btn-motion:active {
 }
 
 .sidebar-link:focus-visible {
-  outline: 2px solid var(--color-primary-600);
+  outline: 2px solid var(--color-beige);
   outline-offset: 2px;
 }
 
