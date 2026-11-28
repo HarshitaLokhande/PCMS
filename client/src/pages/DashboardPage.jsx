@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { listMyApplications, listReviews } from '../api/applications.js'
 import { listMyAssignments } from '../api/assignments.js'
-import { api, errorMessage } from '../api/client.js'
+import { ApiError, api, errorMessage } from '../api/client.js'
 import { listDrives } from '../api/drives.js'
 import { getDriveBoard } from '../api/interviews.js'
 import { getUnreadCount } from '../api/notifications.js'
@@ -14,7 +14,6 @@ import {
   IconCalendar,
   IconQueue,
   IconReviews,
-  IconShortcut,
   IconTraining,
 } from '../components/dashboard/DashboardIcons.jsx'
 import StudentChecklist from '../components/students/StudentChecklist.jsx'
@@ -37,16 +36,6 @@ import { queueStatusTone } from '../utils/statusTones.js'
 const EMPTY_MESSAGE = 'Nothing here yet'
 const LIST_LIMIT = 100
 
-/** One coral main action per role (D302): the Open control on this card key. */
-const MAIN_CARD_BY_ROLE = {
-  student: 'open-drives',
-  admin: 'in-progress',
-  po: 'in-progress',
-  coordinator: 'in-progress',
-  volunteer: 'queue',
-  training: 'training',
-}
-
 const CARD_ICONS = {
   'open-drives': IconBriefcase,
   'in-progress': IconBriefcase,
@@ -68,7 +57,13 @@ function settledValue(result) {
   if (result.status === 'fulfilled') return { ok: true, value: result.value }
   const error = result.reason
   if (error?.name === 'AbortError') return { ok: false, aborted: true }
-  return { ok: false, error: errorMessage(error) }
+  const status = error instanceof ApiError ? error.status : undefined
+  return { ok: false, error: errorMessage(error), status, forbidden: status === 403 }
+}
+
+/** Drop cards whose request returned 403 instead of showing a red error. */
+function visibleCards(cards) {
+  return (cards || []).filter((card) => card && !card.forbidden)
 }
 
 function statusBreakdown(items) {
@@ -159,7 +154,7 @@ function StatCard({ index, label, loading, error, empty, value, detail, to, icon
             <div className="mt-auto pt-2">
               <ButtonLink
                 to={to}
-                variant={mainAction ? 'accent' : 'secondary'}
+                variant={mainAction ? 'primary' : 'secondary'}
                 size="sm"
                 className="w-full md:w-auto"
               >
@@ -173,20 +168,24 @@ function StatCard({ index, label, loading, error, empty, value, detail, to, icon
   )
 }
 
-function ShortcutCard({ index, routes }) {
+function ShortcutCard({ index, routes, primaryPath }) {
   if (!routes.length) return null
   return (
     <Card
       title="Shortcuts"
       titleUnderline
-      icon={<IconShortcut />}
       interactive
       className="fade-up md:col-span-2 lg:col-span-4"
       style={{ '--i': index }}
     >
       <div className="flex flex-wrap gap-2">
         {routes.map((route) => (
-          <ButtonLink key={route.path} to={route.path} variant="secondary" size="sm">
+          <ButtonLink
+            key={route.path}
+            to={route.path}
+            variant={route.path === primaryPath ? 'primary' : 'secondary'}
+            size="sm"
+          >
             {route.title}
           </ButtonLink>
         ))}
@@ -295,12 +294,13 @@ async function loadStudentCards(signal) {
   const breakdown = showAppBreakdown ? statusBreakdown(appItems) : []
   const unreadCount = unread.ok ? Number(unread.value) || 0 : null
 
-  return [
+  return visibleCards([
     {
       key: 'open-drives',
       label: 'Open drives open for me',
       to: '/drives',
-      error: drives.ok ? '' : drives.error,
+      forbidden: Boolean(drives.forbidden),
+      error: drives.ok || drives.forbidden ? '' : drives.error,
       empty: drives.ok && openTotal === 0,
       value: openTotal,
     },
@@ -308,7 +308,8 @@ async function loadStudentCards(signal) {
       key: 'applications',
       label: 'My applications',
       to: '/applications',
-      error: apps.ok ? '' : apps.error,
+      forbidden: Boolean(apps.forbidden),
+      error: apps.ok || apps.forbidden ? '' : apps.error,
       empty: apps.ok && appTotal === 0,
       value: appTotal,
       detail:
@@ -327,7 +328,8 @@ async function loadStudentCards(signal) {
       key: 'deadline',
       label: 'Next registration deadline',
       to: '/drives',
-      error: drives.ok ? '' : drives.error,
+      forbidden: Boolean(drives.forbidden),
+      error: drives.ok || drives.forbidden ? '' : drives.error,
       empty: drives.ok && !nextDeadline,
       value: nextDeadline ? formatDateTime(nextDeadline) : null,
     },
@@ -335,11 +337,12 @@ async function loadStudentCards(signal) {
       key: 'unread',
       label: 'Unread notifications',
       to: '/notifications',
-      error: unread.ok ? '' : unread.error,
+      forbidden: Boolean(unread.forbidden),
+      error: unread.ok || unread.forbidden ? '' : unread.error,
       empty: unread.ok && unreadCount === 0,
       value: unreadCount,
     },
-  ]
+  ])
 }
 
 async function loadStaffDriveCards(signal, { includeReviews }) {
@@ -362,7 +365,8 @@ async function loadStaffDriveCards(signal, { includeReviews }) {
       key: 'in-progress',
       label: 'Drives in progress',
       to: '/drives',
-      error: inProgress.ok ? '' : inProgress.error,
+      forbidden: Boolean(inProgress.forbidden),
+      error: inProgress.ok || inProgress.forbidden ? '' : inProgress.error,
       empty: inProgress.ok && (Number(inProgress.value.meta?.total) || 0) === 0,
       value: inProgress.ok ? Number(inProgress.value.meta?.total) || 0 : null,
     },
@@ -374,7 +378,8 @@ async function loadStaffDriveCards(signal, { includeReviews }) {
       key: 'reviews',
       label: 'Applications waiting for review',
       to: '/reviews',
-      error: reviews.ok ? '' : reviews.error,
+      forbidden: Boolean(reviews.forbidden),
+      error: reviews.ok || reviews.forbidden ? '' : reviews.error,
       empty: reviews.ok && total === 0,
       value: total,
     })
@@ -384,12 +389,13 @@ async function loadStaffDriveCards(signal, { includeReviews }) {
     key: 'open-registration',
     label: 'Drives open for registration',
     to: '/drives',
-    error: open.ok ? '' : open.error,
+    forbidden: Boolean(open.forbidden),
+    error: open.ok || open.forbidden ? '' : open.error,
     empty: open.ok && (Number(open.value.meta?.total) || 0) === 0,
     value: open.ok ? Number(open.value.meta?.total) || 0 : null,
   })
 
-  return cards
+  return visibleCards(cards)
 }
 
 async function loadVolunteerCards(signal, volunteerId) {
@@ -397,16 +403,17 @@ async function loadVolunteerCards(signal, volunteerId) {
   const assignments = settledValue(assignmentsResult[0])
   if (assignments.aborted) return null
   if (!assignments.ok) {
-    return [
+    return visibleCards([
       {
         key: 'queue',
         label: 'Queue entries on my panels',
         to: '/queue',
-        error: assignments.error,
+        forbidden: Boolean(assignments.forbidden),
+        error: assignments.forbidden ? '' : assignments.error,
         empty: false,
         value: null,
       },
-    ]
+    ])
   }
 
   const driveIds = []
@@ -461,16 +468,18 @@ async function loadVolunteerCards(signal, volunteerId) {
   }
 
   if (!anyOk) {
-    return [
+    const allForbidden = boardResults.every((result) => settledValue(result).forbidden)
+    return visibleCards([
       {
         key: 'queue',
         label: 'Queue entries on my panels',
         to: '/queue',
-        error: firstError || 'Could not load the queue board',
+        forbidden: allForbidden,
+        error: allForbidden ? '' : firstError || 'Could not load the queue board',
         empty: false,
         value: null,
       },
-    ]
+    ])
   }
 
   const breakdown = [...byStatus.entries()].map(([status, count]) => ({ status, count }))
@@ -505,16 +514,17 @@ async function loadTrainingCards(signal) {
   const sessions = settledValue(sessionsResult)
   if (sessions.aborted) return null
   const total = sessions.ok ? Number(sessions.value.meta?.total) || 0 : null
-  return [
+  return visibleCards([
     {
       key: 'training',
       label: 'Upcoming training sessions',
       to: '/training',
-      error: sessions.ok ? '' : sessions.error,
+      forbidden: Boolean(sessions.forbidden),
+      error: sessions.ok || sessions.forbidden ? '' : sessions.error,
       empty: sessions.ok && total === 0,
       value: total,
     },
-  ]
+  ])
 }
 
 function shortcutsFor(role) {
@@ -540,7 +550,18 @@ function RoleDashboard({ role, userId }) {
   const shortcuts = shortcutsFor(role)
   const showPlaceholders = loading && cards.length === 0
   const placeholderCount = role === 'student' ? 4 : role === 'admin' || role === 'po' ? 3 : 1
-  const mainCardKey = MAIN_CARD_BY_ROLE[role]
+
+  // D310: at most one coral control, only when a loaded count is above 0.
+  const reviewsCard = cards.find((card) => card.key === 'reviews')
+  const openDrivesCard = cards.find((card) => card.key === 'open-drives')
+  const reviewsNeedAction =
+    !loading && typeof reviewsCard?.value === 'number' && reviewsCard.value > 0
+  const drivesNeedAction =
+    role === 'student' &&
+    !loading &&
+    typeof openDrivesCard?.value === 'number' &&
+    openDrivesCard.value > 0
+  const shortcutPrimaryPath = drivesNeedAction ? '/drives' : null
 
   return (
     <>
@@ -566,10 +587,14 @@ function RoleDashboard({ role, userId }) {
                 detail={card.detail}
                 to={card.to}
                 icon={iconForCard(card.key)}
-                mainAction={card.key === mainCardKey}
+                mainAction={card.key === 'reviews' && reviewsNeedAction}
               />
             ))}
-        <ShortcutCard index={showPlaceholders ? placeholderCount : cards.length} routes={shortcuts} />
+        <ShortcutCard
+          index={showPlaceholders ? placeholderCount : cards.length}
+          routes={shortcuts}
+          primaryPath={shortcutPrimaryPath}
+        />
       </div>
     </>
   )
