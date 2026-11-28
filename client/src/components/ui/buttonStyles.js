@@ -4,20 +4,20 @@ const base =
   'disabled:cursor-not-allowed disabled:opacity-60'
 
 const variants = {
-  primary: 'bg-primary-700 text-white shadow-card enabled:hover:bg-primary-800',
+  primary: 'bg-accent-600 text-white shadow-card enabled:hover:bg-accent-700',
   accent: 'bg-accent-600 text-white shadow-card enabled:hover:bg-accent-700',
-  secondary: 'border border-sand-border bg-surface text-ink shadow-card enabled:hover:bg-primary-50',
-  danger: 'bg-danger text-white shadow-card enabled:hover:bg-danger/90 focus-visible:outline-danger',
+  secondary: 'border border-primary-300 bg-surface text-ink shadow-card enabled:hover:bg-primary-50',
+  danger: 'bg-danger text-white shadow-card enabled:hover:bg-danger-hover focus-visible:outline-danger',
   warning: 'bg-warning text-white shadow-card enabled:hover:bg-warning/90 focus-visible:outline-warning',
   ghost: 'bg-transparent text-primary-700 enabled:hover:bg-primary-50',
 }
 
 // Links have no :enabled state, so they get plain hover styles.
 const linkHovers = {
-  primary: 'hover:bg-primary-800',
+  primary: 'hover:bg-accent-700',
   accent: 'hover:bg-accent-700',
   secondary: 'hover:bg-primary-50',
-  danger: 'hover:bg-danger/90',
+  danger: 'hover:bg-danger-hover',
   warning: 'hover:bg-warning/90',
   ghost: 'hover:bg-primary-50',
 }

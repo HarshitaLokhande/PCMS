@@ -310,7 +310,10 @@ export default function DriveForm({
         <Alert tone="warning" title="Criteria are locked">
           <p>
             Criteria are locked. Unlock them from the{' '}
-            <Link to={drivePath(drive.id)} className="font-medium underline">
+            <Link
+              to={drivePath(drive.id)}
+              className="font-medium text-accent-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+            >
               drive page
             </Link>{' '}
             to change them.

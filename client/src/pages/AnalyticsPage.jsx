@@ -25,6 +25,7 @@ import {
   Table,
 } from '../components/ui'
 import { useAuth } from '../hooks/useAuth.js'
+import { CHART_AXIS_MUTED, CHART_GRID, CHART_SERIES } from '../utils/chartColors.js'
 import { formatDateTime } from '../utils/dates.js'
 import { driveLevelLabel } from '../utils/driveText.js'
 import { driveStatusLabel, driveStatusTone } from '../utils/statusTones.js'
@@ -32,9 +33,10 @@ import { driveStatusLabel, driveStatusTone } from '../utils/statusTones.js'
 const TITLE = 'Analytics'
 const EMPTY_MESSAGE = 'Nothing here yet'
 const PAGE_SIZE = 20
-const BLUE = '#2563eb'
-const NEUTRAL = '#9ca3af'
 const COMPANY_CHART_LIMIT = 10
+const SERIES_A = CHART_SERIES[0]
+const SERIES_B = CHART_SERIES[1]
+const AXIS_TICK = { fontSize: 11, fill: CHART_AXIS_MUTED }
 
 const OVERVIEW_ROLES = new Set(['admin', 'po'])
 const WORKLOAD_ROLES = new Set(['admin', 'po'])
@@ -70,9 +72,9 @@ function shortLabel(text, max = 10) {
 
 function StatCard({ label, value }) {
   return (
-    <Card className="p-4 md:p-4">
-      <p className="text-sm text-gray-600">{label}</p>
-      <p className="mt-1 text-xl font-semibold break-words text-gray-900">{value}</p>
+    <Card className="border-l-4 border-l-accent-400 p-4 md:p-4">
+      <p className="text-sm text-muted">{label}</p>
+      <p className="mt-1 text-xl font-semibold break-words text-accent-600">{value}</p>
     </Card>
   )
 }
@@ -90,18 +92,14 @@ function ChartBlock({ title, note, data, bars, tableColumns, tableRows, allowDec
           <div className="h-[260px] w-full min-w-0">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} />
                 <XAxis
                   dataKey="label"
-                  tick={{ fontSize: 11, fill: '#4b5563' }}
+                  tick={AXIS_TICK}
                   interval={0}
                   tickFormatter={(value) => shortLabel(value)}
                 />
-                <YAxis
-                  allowDecimals={allowDecimals}
-                  tick={{ fontSize: 11, fill: '#4b5563' }}
-                  width={36}
-                />
+                <YAxis allowDecimals={allowDecimals} tick={AXIS_TICK} width={36} />
                 <Tooltip />
                 {bars.map((bar) => (
                   <Bar key={bar.dataKey} dataKey={bar.dataKey} name={bar.name} fill={bar.fill} />
@@ -317,8 +315,8 @@ function OverviewSection({
               title="By department"
               data={departmentChart}
               bars={[
-                { dataKey: 'agreed', name: 'Agreed', fill: BLUE },
-                { dataKey: 'placed', name: 'Placed', fill: NEUTRAL },
+                { dataKey: 'agreed', name: 'Agreed', fill: SERIES_A },
+                { dataKey: 'placed', name: 'Placed', fill: SERIES_B },
               ]}
               tableColumns={[
                 {
@@ -346,7 +344,7 @@ function OverviewSection({
               title="By batch"
               data={batchChart}
               allowDecimals
-              bars={[{ dataKey: 'placementPercent', name: 'Placement %', fill: BLUE }]}
+              bars={[{ dataKey: 'placementPercent', name: 'Placement %', fill: SERIES_A }]}
               tableColumns={[
                 { key: 'batch', header: 'Batch', render: (row) => row.batch },
                 { key: 'agreed', header: 'Agreed', render: (row) => row.agreed },
@@ -374,8 +372,8 @@ function OverviewSection({
               }
               data={companyChart}
               bars={[
-                { dataKey: 'offers', name: 'Offers', fill: BLUE },
-                { dataKey: 'students', name: 'Students', fill: NEUTRAL },
+                { dataKey: 'offers', name: 'Offers', fill: SERIES_A },
+                { dataKey: 'students', name: 'Students', fill: SERIES_B },
               ]}
               tableColumns={[
                 {
@@ -398,7 +396,7 @@ function OverviewSection({
             <ChartBlock
               title="Funnel"
               data={funnelChart}
-              bars={[{ dataKey: 'count', name: 'Applications', fill: BLUE }]}
+              bars={[{ dataKey: 'count', name: 'Applications', fill: SERIES_A }]}
               tableColumns={[
                 { key: 'stage', header: 'Stage', render: (row) => row.label },
                 { key: 'count', header: 'Count', render: (row) => row.count },
@@ -426,11 +424,11 @@ function DriveFunnelBars({ counts }) {
     <div className="h-[260px] w-full min-w-0">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={rows} margin={{ top: 8, right: 8, left: 0, bottom: 8 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-          <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#4b5563' }} interval={0} />
-          <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#4b5563' }} width={36} />
+          <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} />
+          <XAxis dataKey="label" tick={AXIS_TICK} interval={0} />
+          <YAxis allowDecimals={false} tick={AXIS_TICK} width={36} />
           <Tooltip />
-          <Bar dataKey="count" name="Count" fill={BLUE} />
+          <Bar dataKey="count" name="Count" fill={SERIES_A} />
         </BarChart>
       </ResponsiveContainer>
     </div>

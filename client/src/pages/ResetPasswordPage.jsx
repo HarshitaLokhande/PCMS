@@ -116,7 +116,7 @@ export default function ResetPasswordPage() {
   const requestNewLink = (
     <Link
       to="/forgot-password"
-      className="inline-flex min-h-10 items-center justify-center rounded-md px-1 font-medium text-primary-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+      className="inline-flex min-h-10 items-center justify-center rounded-md px-1 font-medium text-accent-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
     >
       Request a new reset link
     </Link>
@@ -129,7 +129,7 @@ export default function ResetPasswordPage() {
           <Alert tone="success">{success}</Alert>
           <Link
             to="/login"
-            className="inline-flex min-h-10 items-center justify-center rounded-md px-1 font-medium text-primary-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+            className="inline-flex min-h-10 items-center justify-center rounded-md px-1 font-medium text-accent-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
           >
             Go to login
           </Link>

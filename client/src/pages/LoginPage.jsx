@@ -81,7 +81,7 @@ export default function LoginPage() {
         />
         <Link
           to="/forgot-password"
-          className="inline-flex min-h-10 w-fit items-center -mt-2 text-base font-medium text-primary-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+          className="inline-flex min-h-10 w-fit items-center -mt-2 text-base font-medium text-accent-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
         >
           Forgot password?
         </Link>

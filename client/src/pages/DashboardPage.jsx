@@ -124,7 +124,7 @@ function incompleteQueueCount(board, volunteerId) {
 function StatCard({ index, label, loading, error, empty, value, detail, to, icon, mainAction }) {
   return (
     <Card
-      className="fade-up flex h-full min-h-40 flex-col"
+      className="fade-up flex h-full min-h-40 flex-col border-l-4 border-l-accent-400"
       style={{ '--i': index }}
       interactive
       icon={
@@ -151,7 +151,7 @@ function StatCard({ index, label, loading, error, empty, value, detail, to, icon
             <EmptyState title={EMPTY_MESSAGE} />
           ) : (
             <>
-              <p className="text-3xl font-semibold break-words text-ink">{value}</p>
+              <p className="text-3xl font-semibold break-words text-accent-600">{value}</p>
               {detail}
             </>
           )}

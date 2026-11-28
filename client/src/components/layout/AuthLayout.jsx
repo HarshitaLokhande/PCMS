@@ -7,7 +7,7 @@ export default function AuthLayout({ title, subtitle, footerText, footerLinkTo, 
       {footerText}
       <Link
         to={footerLinkTo}
-        className="inline-flex min-h-10 items-center rounded-md px-1 font-medium text-primary-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+        className="inline-flex min-h-10 items-center rounded-md px-1 font-medium text-accent-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
       >
         {footerLinkLabel}
       </Link>

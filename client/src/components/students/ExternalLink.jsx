@@ -9,7 +9,7 @@ export default function ExternalLink({ href, children }) {
       href={href.trim()}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex min-h-10 max-w-full items-center break-all text-blue-700 underline hover:text-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+      className="inline-flex min-h-10 max-w-full items-center break-all text-accent-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
     >
       {text}
     </a>

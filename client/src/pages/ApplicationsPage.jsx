@@ -102,7 +102,7 @@ function DriveLink({ application }) {
   return (
     <Link
       to={`/drives/${encodeURIComponent(application.driveId)}`}
-      className="inline-flex min-h-10 flex-col justify-center rounded-md break-words text-blue-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+      className="inline-flex min-h-10 flex-col justify-center rounded-md break-words text-accent-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
     >
       <span className="font-medium">{companyName(application)}</span>
       {role && <span className="text-sm text-gray-700">{role}</span>}

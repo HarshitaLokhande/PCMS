@@ -60,7 +60,7 @@ export default function Table({
       className={`${frame} relative overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600`}
     >
       <table className="min-w-full divide-y divide-sand-border text-left text-sm">
-        <thead className="bg-beige">
+        <thead className="bg-primary-200">
           <tr>
             {columns.map((column) => (
               <th
@@ -81,7 +81,7 @@ export default function Table({
                     <th
                       colSpan={columns.length}
                       scope="colgroup"
-                      className="bg-beige px-4 py-3 text-left text-sm font-semibold break-words whitespace-normal text-ink"
+                      className="bg-primary-200 px-4 py-3 text-left text-sm font-semibold break-words whitespace-normal text-ink"
                     >
                       {group.title}
                     </th>

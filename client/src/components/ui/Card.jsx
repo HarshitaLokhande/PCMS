@@ -6,6 +6,7 @@ export default function Card({
   icon = null,
   titleUnderline = false,
   interactive = false,
+  style,
 }) {
   const interactiveClasses = interactive
     ? 'card-interactive transition-colors hover:bg-primary-50'
@@ -13,6 +14,7 @@ export default function Card({
 
   return (
     <section
+      style={style}
       className={`min-w-0 rounded-lg border border-sand-border bg-surface p-4 shadow-card md:p-6 ${interactiveClasses} ${className}`}
     >
       {icon && (

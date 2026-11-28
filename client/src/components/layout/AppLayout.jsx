@@ -55,7 +55,7 @@ export default function AppLayout() {
           onLogout={handleLogout}
         />
         <div className="flex min-h-0 flex-1">
-          <aside className="hidden w-64 shrink-0 overflow-y-auto bg-primary-900 md:block">
+          <aside className="hidden w-64 shrink-0 overflow-y-auto bg-primary-800 md:block">
             <Sidebar role={user.role} />
           </aside>
           <main className="min-w-0 flex-1 px-4 py-6 md:overflow-y-auto md:px-6 lg:px-8">
@@ -80,7 +80,7 @@ export default function AppLayout() {
           role="dialog"
           aria-modal="true"
           aria-label="Main menu"
-          className={`absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-primary-900 shadow-popover transition-transform ${drawerOpen ? 'translate-x-0' : '-translate-x-full'}`}
+          className={`absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-primary-800 shadow-popover transition-transform ${drawerOpen ? 'translate-x-0' : '-translate-x-full'}`}
         >
           <div className="flex items-center justify-between gap-3 border-b border-primary-700 px-4 py-2">
             <Link
@@ -95,7 +95,7 @@ export default function AppLayout() {
               type="button"
               onClick={closeDrawer}
               aria-label="Close menu"
-              className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-primary-200 hover:bg-primary-800 hover:text-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-primary-200 hover:bg-primary-700 hover:text-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
             >
               <svg viewBox="0 0 20 20" fill="currentColor" className="size-5" aria-hidden="true" focusable="false">
                 <path d="M5.28 4.22a.75.75 0 0 0-1.06 1.06L8.94 10l-4.72 4.72a.75.75 0 1 0 1.06 1.06L10 11.06l4.72 4.72a.75.75 0 1 0 1.06-1.06L11.06 10l4.72-4.72a.75.75 0 0 0-1.06-1.06L10 8.94 5.28 4.22Z" />

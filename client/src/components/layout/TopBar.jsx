@@ -50,7 +50,7 @@ export default function TopBar({ user, menuOpen, onMenuClick, menuButtonRef, onL
   const givenName = firstName(user.name)
 
   return (
-    <header className="sticky top-0 z-30 border-b border-sand-border bg-surface">
+    <header className="sticky top-0 z-30 border-b-[3px] border-b-accent-400 bg-surface">
       <div className="flex min-w-0 items-center gap-2 px-4 py-2 md:gap-3 md:px-6">
         <button
           ref={menuButtonRef}
@@ -86,7 +86,7 @@ export default function TopBar({ user, menuOpen, onMenuClick, menuButtonRef, onL
             >
               <span
                 aria-hidden="true"
-                className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-700 text-sm font-semibold text-surface"
+                className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-600 text-sm font-semibold text-white"
               >
                 {initials}
               </span>
