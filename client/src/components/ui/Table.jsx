@@ -8,14 +8,34 @@ function keyFor(row, rowKey, index) {
   return index
 }
 
+function cellAlignClass(align) {
+  if (align === 'right') return 'text-right tabular-nums'
+  return 'text-left'
+}
+
 function DataRow({ row, columns }) {
+  const selected = Boolean(row?.selected)
+  const selectedClasses = selected
+    ? 'bg-primary-50 border-l-4 border-l-accent-400'
+    : 'border-l-4 border-l-transparent'
+
   return (
-    <tr className="hover:bg-primary-50">
-      {columns.map((column) => (
-        <td key={column.key} className="px-4 py-3 whitespace-nowrap text-ink">
-          {column.render ? column.render(row) : row[column.key]}
-        </td>
-      ))}
+    <tr className={`group hover:bg-primary-50 ${selectedClasses}`}>
+      {columns.map((column, columnIndex) => {
+        const baseBg = selected ? 'bg-primary-50' : 'bg-surface'
+        const sticky =
+          columnIndex === 0
+            ? `sticky left-0 z-[1] ${baseBg} group-hover:bg-primary-50`
+            : ''
+        return (
+          <td
+            key={column.key}
+            className={`type-table-cell min-h-11 px-4 py-3 whitespace-nowrap text-ink ${cellAlignClass(column.align)} ${sticky}`}
+          >
+            {column.render ? column.render(row) : row[column.key]}
+          </td>
+        )
+      })}
     </tr>
   )
 }
@@ -59,21 +79,23 @@ export default function Table({
       tabIndex={0}
       className={`${frame} relative overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600`}
     >
-      <table className="min-w-full divide-y divide-sand-border text-left text-sm">
-        <thead className="bg-primary-200">
-          <tr>
-            {columns.map((column) => (
+      <table className="min-w-full text-left">
+        <thead className="bg-primary-100">
+          <tr className="border-b border-sand-border">
+            {columns.map((column, columnIndex) => (
               <th
                 key={column.key}
                 scope="col"
-                className="px-4 py-3 font-semibold whitespace-nowrap text-ink"
+                className={`type-table-header px-4 py-3 whitespace-nowrap text-muted ${cellAlignClass(column.align)} ${
+                  columnIndex === 0 ? 'sticky left-0 z-[2] bg-primary-100' : ''
+                }`}
               >
                 {column.header}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-primary-100">
+        <tbody className="divide-y divide-sand-border">
           {hasGroups
             ? groups.map((group) => (
                 <Fragment key={group.key}>
@@ -81,7 +103,7 @@ export default function Table({
                     <th
                       colSpan={columns.length}
                       scope="colgroup"
-                      className="bg-primary-200 px-4 py-3 text-left text-sm font-semibold break-words whitespace-normal text-ink"
+                      className="type-heading bg-primary-100 px-4 py-3 text-left break-words whitespace-normal text-ink"
                     >
                       {group.title}
                     </th>

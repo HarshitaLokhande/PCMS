@@ -23,8 +23,8 @@ const linkHovers = {
 }
 
 const sizes = {
-  sm: 'min-h-10 px-3 text-sm',
-  md: 'min-h-11 px-4 text-base',
+  sm: 'min-h-10 px-3 type-label',
+  md: 'min-h-11 px-4 type-body font-medium',
 }
 
 export function buttonClasses({ variant = 'primary', size = 'md', fullWidth = false, link = false, className = '' }) {

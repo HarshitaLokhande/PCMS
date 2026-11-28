@@ -86,7 +86,7 @@ export default function AppLayout() {
             <Link
               to="/dashboard"
               onClick={closeDrawer}
-              className="inline-flex min-h-11 items-center rounded-md text-lg font-bold text-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+              className="type-heading inline-flex min-h-11 items-center rounded-md font-bold text-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
             >
               <span className="border-b-2 border-accent-400 pb-0.5">PCMS</span>
             </Link>

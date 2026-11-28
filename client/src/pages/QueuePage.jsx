@@ -74,20 +74,21 @@ function EntryActions({ entry, user, busy, onStatus, onRemove, stacked = false }
   const showRemove = canRemoveEntry(user, entry)
 
   if (actions.length === 0 && !showRemove) {
-    return <span className="text-sm text-gray-500">-</span>
+    return <span className="type-caption text-muted">-</span>
   }
 
   const layout = stacked
     ? 'flex flex-col gap-2'
     : 'flex w-44 flex-col gap-2'
 
+  // D314: one coral primary for the next step; Mark absent and other actions stay secondary.
   return (
     <div className={layout}>
       {actions.map((action) => (
         <Button
           key={action.status}
           size="sm"
-          variant={action.tone === 'danger' ? 'danger' : 'primary'}
+          variant={action.tone === 'primary' ? 'primary' : 'secondary'}
           onClick={() => onStatus(entry, action.status)}
           disabled={busy}
           aria-label={`${action.label} for ${entry.name || 'student'}`}
@@ -114,15 +115,15 @@ function EntryActions({ entry, user, busy, onStatus, onRemove, stacked = false }
 
 function EntryCard({ entry, isStaff, user, busy, onStatus, onRemove }) {
   return (
-    <div className="min-w-0 rounded-md border border-gray-200 bg-gray-50 p-3">
+    <div className="min-w-0 rounded-md border border-sand-border bg-primary-50 p-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="font-medium break-words text-gray-900">
+          <p className="type-heading break-words text-ink">
             #{entry.position} · {entry.name || '-'}
           </p>
-          <p className="text-sm break-words text-gray-600">{entry.enrollmentNo || '-'}</p>
+          <p className="type-caption break-words text-muted">{entry.enrollmentNo || '-'}</p>
           {isStaff && entry.programmeName && (
-            <p className="mt-1 text-sm break-words text-gray-600">{entry.programmeName}</p>
+            <p className="type-caption mt-1 break-words text-muted">{entry.programmeName}</p>
           )}
         </div>
         <Badge tone={queueStatusTone(entry.status)} wrap>
@@ -145,19 +146,19 @@ function EntryCard({ entry, isStaff, user, busy, onStatus, onRemove }) {
 
 function EntryRow({ entry, isStaff, user, busy, onStatus, onRemove }) {
   return (
-    <div className="flex min-w-0 flex-col gap-3 border-t border-gray-100 py-3 first:border-t-0 first:pt-0 last:pb-0 md:flex-row md:items-start md:justify-between">
+    <div className="flex min-w-0 flex-col gap-3 border-t border-sand-border py-3 first:border-t-0 first:pt-0 last:pb-0 md:flex-row md:items-start md:justify-between">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <p className="font-medium break-words text-gray-900">
+          <p className="type-heading break-words text-ink">
             #{entry.position} · {entry.name || '-'}
           </p>
           <Badge tone={queueStatusTone(entry.status)} wrap>
             {QUEUE_STATUS_WORDS[entry.status] || entry.status}
           </Badge>
         </div>
-        <p className="mt-1 text-sm break-words text-gray-600">{entry.enrollmentNo || '-'}</p>
+        <p className="type-caption mt-1 break-words text-muted">{entry.enrollmentNo || '-'}</p>
         {isStaff && entry.programmeName && (
-          <p className="mt-0.5 text-sm break-words text-gray-600">{entry.programmeName}</p>
+          <p className="type-caption mt-0.5 break-words text-muted">{entry.programmeName}</p>
         )}
       </div>
       <div className="shrink-0 md:w-44">
@@ -175,8 +176,8 @@ function PanelCard({ panelItem, isStaff, user, busyEntryId, onStatus, onRemove }
   return (
     <Card>
       <div className="min-w-0">
-        <p className="font-medium break-words text-gray-900">{panel?.name || 'Panel'}</p>
-        <p className="text-sm break-words text-gray-600">Room {panel?.room || '-'}</p>
+        <p className="type-heading break-words text-ink">{panel?.name || 'Panel'}</p>
+        <p className="type-caption break-words text-muted">Room {panel?.room || '-'}</p>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
         {COUNT_BADGES.map((item) => (
@@ -187,7 +188,7 @@ function PanelCard({ panelItem, isStaff, user, busyEntryId, onStatus, onRemove }
       </div>
       <div className="mt-4">
         {entries.length === 0 ? (
-          <p className="text-sm text-gray-600">Nothing here yet</p>
+          <p className="type-caption text-muted">Nothing here yet</p>
         ) : (
           <>
             <ul aria-label={`Entries for ${panel?.name || 'panel'}`} className="flex flex-col gap-3 md:hidden">
@@ -232,12 +233,12 @@ function RoundSection({ roundItem, isStaff, user, busyEntryId, onStatus, onRemov
     <section className="min-w-0" aria-label={round?.name || 'Round'}>
       <div className="mb-3 min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-lg font-semibold break-words text-gray-900">{round?.name || 'Round'}</h2>
+          <h2 className="type-heading break-words text-ink">{round?.name || 'Round'}</h2>
           {round?.mode && (
             <Badge tone={interviewModeTone(round.mode)}>{interviewModeLabel(round.mode)}</Badge>
           )}
         </div>
-        <p className="mt-1 text-sm break-words text-gray-600">
+        <p className="type-caption mt-1 break-words text-muted">
           {formatDateTime(round?.dateTime)}
           {round?.location ? ` · ${round.location}` : ''}
         </p>
@@ -529,7 +530,7 @@ export default function QueuePage() {
           onChange={(event) => selectDrive(event.target.value)}
         />
         {drivesMeta.truncated && (
-          <p className="text-sm text-gray-600">Showing the first {drivesMeta.shown} drives</p>
+          <p className="type-caption text-muted">Showing the first {drivesMeta.shown} drives</p>
         )}
       </div>
     )

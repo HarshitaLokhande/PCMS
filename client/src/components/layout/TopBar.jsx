@@ -67,7 +67,7 @@ export default function TopBar({ user, menuOpen, onMenuClick, menuButtonRef, onL
         </button>
         <Link
           to="/dashboard"
-          className="inline-flex min-h-11 shrink-0 items-center rounded-md text-lg font-bold text-primary-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+          className="type-heading inline-flex min-h-11 shrink-0 items-center rounded-md font-bold text-primary-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
         >
           <span className="border-b-2 border-accent-400 pb-0.5">PCMS</span>
         </Link>
@@ -86,11 +86,11 @@ export default function TopBar({ user, menuOpen, onMenuClick, menuButtonRef, onL
             >
               <span
                 aria-hidden="true"
-                className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-600 text-sm font-semibold text-white"
+                className="type-label inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-600 font-semibold text-white"
               >
                 {initials}
               </span>
-              <span className="hidden min-w-0 truncate text-base font-medium md:inline">{givenName}</span>
+              <span className="type-body hidden min-w-0 truncate font-medium md:inline">{givenName}</span>
             </button>
 
             {open && (
@@ -101,10 +101,10 @@ export default function TopBar({ user, menuOpen, onMenuClick, menuButtonRef, onL
                 className="menu-in absolute top-full right-0 z-40 mt-2 w-[min(16rem,calc(100vw-2rem))] rounded-lg border border-sand-border bg-surface shadow-popover"
               >
                 <div className="border-b border-sand-border px-3 py-3">
-                  <p className="truncate text-base font-semibold text-ink" title={user.name}>
+                  <p className="type-heading truncate text-ink" title={user.name}>
                     {user.name}
                   </p>
-                  <p className="mt-0.5 text-sm text-muted">{roleLabel(user.role)}</p>
+                  <p className="type-caption mt-0.5 text-muted">{roleLabel(user.role)}</p>
                 </div>
                 <div className="flex flex-col gap-1 p-2">
                   <ButtonLink

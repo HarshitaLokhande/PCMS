@@ -3,7 +3,7 @@ const fieldBase =
   'placeholder:text-primary-400 focus:outline-2 focus:outline-offset-2 ' +
   'disabled:cursor-not-allowed disabled:bg-primary-50 disabled:text-muted'
 
-export const labelClasses = 'mb-1 block text-sm font-medium text-ink'
+export const labelClasses = 'type-label mb-1 block text-ink'
 
 export function fieldClasses(hasError) {
   return `${fieldBase} ${

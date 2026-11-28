@@ -27,12 +27,12 @@ export default function Textarea({ label, hint, error, className = '', rows = 4,
         className={`${fieldClasses(Boolean(error))} resize-y`}
       />
       {hint && (
-        <p id={hintId} className="mt-1 text-sm text-muted">
+        <p id={hintId} className="type-caption mt-1 text-muted">
           {hint}
         </p>
       )}
       {error && (
-        <p id={errorId} className="mt-1 text-sm text-danger">
+        <p id={errorId} className="type-caption mt-1 text-danger">
           {error}
         </p>
       )}

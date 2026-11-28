@@ -43,7 +43,7 @@ export default function Select({
         ))}
       </select>
       {error && (
-        <p id={errorId} className="mt-1 text-sm text-danger">
+        <p id={errorId} className="type-caption mt-1 text-danger">
           {error}
         </p>
       )}

@@ -22,7 +22,6 @@ import {
   Badge,
   ButtonLink,
   Card,
-  EmptyState,
   PageHeader,
 } from '../components/ui'
 import { sidebarRoutes } from '../config/routes.js'
@@ -119,7 +118,7 @@ function incompleteQueueCount(board, volunteerId) {
 function StatCard({ index, label, loading, error, empty, value, detail, to, icon, mainAction }) {
   return (
     <Card
-      className="fade-up flex h-full min-h-40 flex-col border-l-4 border-l-accent-400"
+      className="fade-up flex h-full flex-col border-l-4 border-l-accent-400"
       style={{ '--i': index }}
       interactive
       icon={
@@ -130,28 +129,28 @@ function StatCard({ index, label, loading, error, empty, value, detail, to, icon
         )
       }
     >
-      <p className="text-sm font-medium text-muted">{label}</p>
+      <p className="type-caption text-muted">{label}</p>
       {loading ? (
-        <div className="mt-4 flex flex-1 flex-col gap-3" aria-busy="true" aria-label={`Loading ${label}`}>
-          <div className="skeleton h-10 w-20" />
-          <div className="skeleton h-4 w-40" />
+        <div className="mt-2 flex flex-1 flex-col gap-2" aria-busy="true" aria-label={`Loading ${label}`}>
+          <div className="skeleton h-9 w-20" />
+          <div className="skeleton h-4 w-32" />
         </div>
       ) : error ? (
-        <Alert tone="error" className="mt-3">
+        <Alert tone="error" className="mt-2">
           {error}
         </Alert>
       ) : (
-        <div className="mt-3 flex flex-1 flex-col gap-3">
+        <div className="mt-2 flex flex-1 flex-col gap-2">
           {empty ? (
-            <EmptyState title={EMPTY_MESSAGE} />
+            <p className="type-caption text-muted">{EMPTY_MESSAGE}</p>
           ) : (
             <>
-              <p className="text-3xl font-semibold break-words text-accent-600">{value}</p>
-              {detail}
+              <p className="type-stat break-words text-accent-600">{value}</p>
+              {detail ? <div className="type-caption text-muted">{detail}</div> : null}
             </>
           )}
           {to && (
-            <div className="mt-auto pt-2">
+            <div className="mt-auto pt-1">
               <ButtonLink
                 to={to}
                 variant={mainAction ? 'primary' : 'secondary'}
@@ -210,7 +209,7 @@ function AdminHealthFooter() {
   }, [])
 
   return (
-    <p className="mt-8 text-sm text-muted">
+    <p className="type-caption mt-8 text-muted">
       {health.status === 'loading' && 'Checking the server…'}
       {health.status === 'connected' && 'Server connected'}
       {health.status === 'error' && `Server: ${health.error}`}
@@ -318,7 +317,7 @@ async function loadStudentCards(signal) {
             {breakdown.map(({ status, count }) => (
               <span key={status} className="inline-flex items-center gap-1">
                 <ApplicationStatusBadge status={status} />
-                <span className="text-sm text-muted">{count}</span>
+                <span className="type-caption text-muted">{count}</span>
               </span>
             ))}
           </div>
@@ -498,7 +497,7 @@ async function loadVolunteerCards(signal, volunteerId) {
             {breakdown.map(({ status, count }) => (
               <span key={status} className="inline-flex items-center gap-1">
                 <Badge tone={queueStatusTone(status)}>{QUEUE_STATUS_WORDS[status] || status}</Badge>
-                <span className="text-sm text-muted">{count}</span>
+                <span className="type-caption text-muted">{count}</span>
               </span>
             ))}
           </div>
@@ -527,22 +526,32 @@ async function loadTrainingCards(signal) {
   ])
 }
 
+/** At most 6 shortcuts, only from links that role already has (D315). */
+const SHORTCUT_PATHS = {
+  admin: ['/drives', '/students', '/reviews', '/queue', '/analytics', '/results'],
+  po: ['/drives', '/students', '/reviews', '/queue', '/analytics', '/results'],
+  coordinator: ['/drives', '/students', '/queue', '/results'],
+  student: ['/drives', '/applications', '/profile', '/resume'],
+  volunteer: ['/queue'],
+  training: ['/training'],
+}
+
+const SHORTCUT_TITLES = {
+  '/profile': 'Profile',
+}
+
 function shortcutsFor(role) {
-  if (role === 'student') {
-    return [
-      { path: '/drives', title: 'Drives' },
-      { path: '/applications', title: 'My applications' },
-      { path: '/profile', title: 'Profile' },
-      { path: '/resume', title: 'Resume' },
-    ]
-  }
-  if (role === 'volunteer') {
-    return [{ path: '/queue', title: 'Queue' }]
-  }
-  if (role === 'training') {
-    return [{ path: '/training', title: 'Training' }]
-  }
-  return sidebarRoutes(role).filter((route) => route.path !== '/dashboard')
+  const paths = SHORTCUT_PATHS[role] || []
+  const byPath = new Map(sidebarRoutes(role).map((route) => [route.path, route]))
+  return paths
+    .map((path) => {
+      const route = byPath.get(path)
+      if (!route) return null
+      const title = SHORTCUT_TITLES[path] || route.title
+      return { path: route.path, title }
+    })
+    .filter(Boolean)
+    .slice(0, 6)
 }
 
 function RoleDashboard({ role, userId }) {

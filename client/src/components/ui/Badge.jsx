@@ -11,7 +11,7 @@ const tones = {
 export default function Badge({ tone = 'grey', wrap = false, children }) {
   return (
     <span
-      className={`inline-flex max-w-full items-center rounded-full px-2.5 py-0.5 text-sm font-medium ring-1 ring-inset ${wrap ? 'wrap-anywhere' : 'whitespace-nowrap'} ${tones[tone] ?? tones.grey}`}
+      className={`type-badge inline-flex max-w-full items-center rounded-full px-2.5 py-0.5 ring-1 ring-inset ${wrap ? 'wrap-anywhere' : 'whitespace-nowrap'} ${tones[tone] ?? tones.grey}`}
     >
       {children}
     </span>

@@ -65,12 +65,12 @@ export default function Input({ label, hint, error, className = '', ref, type, .
         )}
       </div>
       {hint && (
-        <p id={hintId} className="mt-1 text-sm text-muted">
+        <p id={hintId} className="type-caption mt-1 text-muted">
           {hint}
         </p>
       )}
       {error && (
-        <p id={errorId} className="mt-1 text-sm text-danger">
+        <p id={errorId} className="type-caption mt-1 text-danger">
           {error}
         </p>
       )}

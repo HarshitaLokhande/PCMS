@@ -104,7 +104,7 @@ export default function Sidebar({ role, onNavigate }) {
             >
               <div
                 aria-hidden="true"
-                className="px-3 pb-1 text-xs font-medium tracking-wider text-primary-300 uppercase"
+                className="type-sidebar-group px-3 pb-1 text-primary-200"
               >
                 {group.label}
               </div>

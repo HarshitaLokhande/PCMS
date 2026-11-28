@@ -29,7 +29,7 @@ export default function Card({
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           {title && (
             <div className="min-w-0">
-              <h2 className="text-lg font-semibold break-words text-ink">{title}</h2>
+              <h2 className="type-heading break-words text-ink">{title}</h2>
               {titleUnderline && (
                 <span className="mt-1.5 block h-[3px] w-8 bg-accent-400" aria-hidden="true" />
               )}

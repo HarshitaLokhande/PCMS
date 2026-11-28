@@ -109,7 +109,7 @@ function StaffDrives({ role }) {
       key: 'company',
       header: 'Company',
       render: (drive) => (
-        <p className="w-36 font-medium break-words whitespace-normal text-gray-900">{companyName(drive)}</p>
+        <p className="w-36 font-medium break-words whitespace-normal text-ink">{companyName(drive)}</p>
       ),
     },
     {
@@ -133,7 +133,12 @@ function StaffDrives({ role }) {
       header: 'Registration closes',
       render: (drive) => formatDateTime(drive.dates?.registrationClosesAt),
     },
-    { key: 'targets', header: 'Targets', render: (drive) => drive.targets?.length ?? 0 },
+    {
+      key: 'targets',
+      header: 'Targets',
+      align: 'right',
+      render: (drive) => drive.targets?.length ?? 0,
+    },
     {
       key: 'open',
       header: <span className="sr-only">Actions</span>,
@@ -164,7 +169,7 @@ function StaffDrives({ role }) {
         }
       />
 
-      <section aria-label="Filters" className="mb-4 rounded-lg border border-gray-200 bg-white p-4">
+      <section aria-label="Filters" className="mb-4 rounded-lg border border-sand-border bg-surface p-4">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <Select
             label="Status"
@@ -225,18 +230,18 @@ function StudentDriveCard({ drive }) {
       }
       className="flex h-full flex-col"
     >
-      <p className="-mt-2 mb-3 text-base font-medium break-words text-gray-900">{drive.roleTitle || '-'}</p>
-      <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
+      <p className="type-body -mt-2 mb-3 font-medium break-words text-ink">{drive.roleTitle || '-'}</p>
+      <dl className="grid grid-cols-1 gap-x-4 gap-y-2 type-caption sm:grid-cols-2">
         <div className="min-w-0">
-          <dt className="text-gray-600">Location</dt>
-          <dd className="break-words text-gray-900">{drive.location || '-'}</dd>
+          <dt className="text-muted">Location</dt>
+          <dd className="break-words text-ink">{drive.location || '-'}</dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-gray-600">Package</dt>
-          <dd className="text-gray-900">{formatPackage(drive.packageLpa)}</dd>
+          <dt className="text-muted">Package</dt>
+          <dd className="text-ink">{formatPackage(drive.packageLpa)}</dd>
         </div>
       </dl>
-      <div className="mt-3 flex flex-col gap-1 text-sm font-medium text-gray-900">
+      <div className="type-caption mt-3 flex flex-col gap-1 font-medium text-ink">
         {drive.registrationState === 'NotOpenYet' && (
           <p>Registration opens {formatDateTime(drive.dates?.registrationOpensAt)}</p>
         )}
@@ -245,7 +250,7 @@ function StudentDriveCard({ drive }) {
       {targets.length > 0 && (
         <ul aria-label="Criteria" className="mt-3 flex flex-col gap-1">
           {targets.map((target) => (
-            <li key={target.targetIndex} className="text-sm break-words text-gray-700">
+            <li key={target.targetIndex} className="type-caption break-words text-muted">
               {criteriaParts(target).join(' · ')}
             </li>
           ))}
