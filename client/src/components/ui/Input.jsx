@@ -35,7 +35,7 @@ export default function Input({ label, hint, error, className = '', ref, type, .
       <label htmlFor={id} className={labelClasses}>
         {label}
         {props.required && (
-          <span className="ml-0.5 text-red-600" aria-hidden="true">
+          <span className="ml-0.5 text-danger" aria-hidden="true">
             *
           </span>
         )}
@@ -58,19 +58,19 @@ export default function Input({ label, hint, error, className = '', ref, type, .
             aria-label={passwordVisible ? 'Hide password' : 'Show password'}
             aria-pressed={passwordVisible}
             aria-controls={id}
-            className="absolute inset-y-0 right-0 flex min-h-10 w-11 items-center justify-center rounded-md text-gray-600 hover:text-gray-900 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:text-gray-400"
+            className="absolute inset-y-0 right-0 flex min-h-10 w-11 items-center justify-center rounded-md text-muted hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:text-primary-400"
           >
             {passwordVisible ? <EyeOffIcon /> : <EyeIcon />}
           </button>
         )}
       </div>
       {hint && (
-        <p id={hintId} className="mt-1 text-sm text-gray-600">
+        <p id={hintId} className="mt-1 text-sm text-muted">
           {hint}
         </p>
       )}
       {error && (
-        <p id={errorId} className="mt-1 text-sm text-red-700">
+        <p id={errorId} className="mt-1 text-sm text-danger">
           {error}
         </p>
       )}

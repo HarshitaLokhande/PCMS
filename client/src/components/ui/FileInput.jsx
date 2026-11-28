@@ -49,15 +49,15 @@ export default function FileInput({
     onChange?.(null)
   }
 
-  let borderClasses = error ? 'border-red-500 bg-red-50/40' : 'border-gray-300 bg-white'
-  if (!error && !disabled) borderClasses += ' hover:border-blue-500 hover:bg-blue-50/40'
+  let borderClasses = error ? 'border-danger bg-danger-tint/40' : 'border-sand-border bg-surface'
+  if (!error && !disabled) borderClasses += ' hover:border-primary-500 hover:bg-primary-50/40'
 
   return (
     <div className={`min-w-0 ${className}`}>
       <span id={labelId} className={labelClasses}>
         {label}
         {required && (
-          <span className="ml-0.5 text-red-600" aria-hidden="true">
+          <span className="ml-0.5 text-danger" aria-hidden="true">
             *
           </span>
         )}
@@ -77,7 +77,7 @@ export default function FileInput({
             className="peer sr-only"
           />
           <span
-            className={`flex min-h-14 flex-col gap-3 rounded-md border-2 border-dashed p-3 sm:flex-row sm:items-center peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-600 peer-disabled:bg-gray-100 peer-disabled:opacity-70 ${borderClasses}`}
+            className={`flex min-h-14 flex-col gap-3 rounded-md border-2 border-dashed p-3 sm:flex-row sm:items-center peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary-600 peer-disabled:bg-primary-50 peer-disabled:opacity-70 ${borderClasses}`}
           >
             <span
               aria-hidden="true"
@@ -86,12 +86,12 @@ export default function FileInput({
               {file ? 'Change file' : 'Choose file'}
             </span>
             {file ? (
-              <span id={fileId} className="min-w-0 text-sm text-gray-800">
+              <span id={fileId} className="min-w-0 text-sm text-ink">
                 <span className="font-medium break-all">{file.name}</span>{' '}
-                <span className="whitespace-nowrap text-gray-600">({formatSize(file.size)})</span>
+                <span className="whitespace-nowrap text-muted">({formatSize(file.size)})</span>
               </span>
             ) : (
-              <span aria-hidden="true" className="text-sm text-gray-600">
+              <span aria-hidden="true" className="text-sm text-muted">
                 No file chosen
               </span>
             )}
@@ -111,12 +111,12 @@ export default function FileInput({
         )}
       </div>
       {hint && (
-        <p id={hintId} className="mt-1 text-sm text-gray-600">
+        <p id={hintId} className="mt-1 text-sm text-muted">
           {hint}
         </p>
       )}
       {error && (
-        <p id={errorId} className="mt-1 text-sm text-red-700">
+        <p id={errorId} className="mt-1 text-sm text-danger">
           {error}
         </p>
       )}

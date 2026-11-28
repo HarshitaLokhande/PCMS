@@ -7,7 +7,7 @@ const sizes = {
 export default function Spinner({ size = 'md', label = 'Loading', className = '' }) {
   const icon = (
     <svg
-      className={`animate-spin ${sizes[size] ?? sizes.md} ${className}`}
+      className={`spinner ${sizes[size] ?? sizes.md} ${className}`}
       viewBox="0 0 24 24"
       fill="none"
       aria-hidden="true"

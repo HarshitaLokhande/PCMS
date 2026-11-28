@@ -18,12 +18,12 @@ export default function RadioGroup({
   const errorId = `${id}-error`
 
   const rowBase =
-    'flex min-h-12 items-start gap-3 rounded-md border bg-white px-3 py-3 ' +
-    'has-checked:border-blue-600 has-checked:bg-blue-50 ' +
-    'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-blue-600 ' +
-    'has-disabled:cursor-not-allowed has-disabled:bg-gray-100 has-disabled:opacity-70'
-  const rowBorder = error ? 'border-red-500' : 'border-gray-300'
-  const rowHover = disabled ? '' : 'cursor-pointer hover:bg-gray-50'
+    'flex min-h-12 items-start gap-3 rounded-md border bg-surface px-3 py-3 ' +
+    'has-checked:border-primary-600 has-checked:bg-primary-50 ' +
+    'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary-600 ' +
+    'has-disabled:cursor-not-allowed has-disabled:bg-primary-50 has-disabled:opacity-70'
+  const rowBorder = error ? 'border-danger' : 'border-sand-border'
+  const rowHover = disabled ? '' : 'cursor-pointer hover:bg-primary-50'
 
   return (
     <fieldset
@@ -34,7 +34,7 @@ export default function RadioGroup({
       <legend className={labelClasses}>
         {legend}
         {required && (
-          <span className="ml-0.5 text-red-600" aria-hidden="true">
+          <span className="ml-0.5 text-danger" aria-hidden="true">
             *
           </span>
         )}
@@ -57,14 +57,14 @@ export default function RadioGroup({
                 required={required}
                 aria-labelledby={labelTextId}
                 aria-describedby={descriptionId}
-                className="mt-0.5 size-5 shrink-0 accent-blue-600 focus:outline-none"
+                className="mt-0.5 size-5 shrink-0 accent-primary-700 focus:outline-none"
               />
               <span className="min-w-0">
-                <span id={labelTextId} className="block text-base font-medium break-words text-gray-900">
+                <span id={labelTextId} className="block text-base font-medium break-words text-ink">
                   {option.label}
                 </span>
                 {option.description && (
-                  <span id={descriptionId} className="mt-0.5 block text-sm break-words text-gray-600">
+                  <span id={descriptionId} className="mt-0.5 block text-sm break-words text-muted">
                     {option.description}
                   </span>
                 )}
@@ -74,7 +74,7 @@ export default function RadioGroup({
         })}
       </div>
       {error && (
-        <p id={errorId} className="mt-1 text-sm text-red-700">
+        <p id={errorId} className="mt-1 text-sm text-danger">
           {error}
         </p>
       )}

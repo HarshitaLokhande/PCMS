@@ -15,7 +15,7 @@ export default function Pagination({ page = 1, limit = 20, total = 0, onPageChan
       aria-label={label}
       className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between"
     >
-      <p className="text-sm text-gray-700" aria-live="polite">
+      <p className="text-sm text-muted" aria-live="polite">
         Showing {first} to {last} of {total}
       </p>
       <div className="flex items-center justify-between gap-3 md:justify-end">
@@ -27,7 +27,7 @@ export default function Pagination({ page = 1, limit = 20, total = 0, onPageChan
         >
           Previous
         </Button>
-        <span className="text-sm whitespace-nowrap text-gray-700">
+        <span className="text-sm whitespace-nowrap text-muted">
           Page {current} of {totalPages}
         </span>
         <Button

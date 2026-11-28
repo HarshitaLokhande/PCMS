@@ -18,7 +18,7 @@ export default function Select({
       <label htmlFor={id} className={labelClasses}>
         {label}
         {props.required && (
-          <span className="ml-0.5 text-red-600" aria-hidden="true">
+          <span className="ml-0.5 text-danger" aria-hidden="true">
             *
           </span>
         )}
@@ -43,7 +43,7 @@ export default function Select({
         ))}
       </select>
       {error && (
-        <p id={errorId} className="mt-1 text-sm text-red-700">
+        <p id={errorId} className="mt-1 text-sm text-danger">
           {error}
         </p>
       )}

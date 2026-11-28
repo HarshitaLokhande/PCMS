@@ -12,7 +12,7 @@ export default function Textarea({ label, hint, error, className = '', rows = 4,
       <label htmlFor={id} className={labelClasses}>
         {label}
         {props.required && (
-          <span className="ml-0.5 text-red-600" aria-hidden="true">
+          <span className="ml-0.5 text-danger" aria-hidden="true">
             *
           </span>
         )}
@@ -27,12 +27,12 @@ export default function Textarea({ label, hint, error, className = '', rows = 4,
         className={`${fieldClasses(Boolean(error))} resize-y`}
       />
       {hint && (
-        <p id={hintId} className="mt-1 text-sm text-gray-600">
+        <p id={hintId} className="mt-1 text-sm text-muted">
           {hint}
         </p>
       )}
       {error && (
-        <p id={errorId} className="mt-1 text-sm text-red-700">
+        <p id={errorId} className="mt-1 text-sm text-danger">
           {error}
         </p>
       )}

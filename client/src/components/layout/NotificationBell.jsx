@@ -241,7 +241,7 @@ export default function NotificationBell({ role }) {
   } else if (latest.items.length === 0) body = <EmptyState />
   else {
     body = (
-      <ul className="divide-y divide-gray-100">
+      <ul className="divide-y divide-primary-100">
         {latest.items.map((notification) => (
           <li key={notification.id}>
             <NotificationItem notification={notification} onSelect={select} disabled={busy} />
@@ -260,13 +260,13 @@ export default function NotificationBell({ role }) {
         aria-label={label}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
-        className="relative inline-flex size-11 shrink-0 items-center justify-center rounded-md text-gray-700 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+        className="relative inline-flex size-11 shrink-0 items-center justify-center rounded-md text-ink hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
       >
         <BellIcon />
         {countText && (
           <span
             aria-hidden="true"
-            className="absolute top-0.5 right-0.5 min-w-5 rounded-full bg-red-600 px-1 text-center text-xs leading-5 font-semibold text-white"
+            className="absolute top-0.5 right-0.5 min-w-5 rounded-full bg-danger px-1 text-center text-xs leading-5 font-semibold text-white"
           >
             {countText}
           </span>
@@ -278,21 +278,21 @@ export default function NotificationBell({ role }) {
           id={panelId}
           role="dialog"
           aria-label="Latest notifications"
-          className="absolute top-full right-0 z-40 mt-2 flex max-h-[calc(100dvh-8rem)] w-[min(24rem,calc(100vw-2rem))] flex-col rounded-lg border border-gray-200 bg-white shadow-xl"
+          className="menu-in absolute top-full right-0 z-40 mt-2 flex max-h-[calc(100dvh-8rem)] w-[min(24rem,calc(100vw-2rem))] flex-col rounded-lg border border-sand-border bg-surface shadow-popover"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 px-3 py-2">
-            <h2 className="text-base font-semibold text-gray-900">Notifications</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sand-border px-3 py-2">
+            <h2 className="text-base font-semibold text-ink">Notifications</h2>
             <Button variant="ghost" size="sm" onClick={markAll} disabled={busy || !hasUnread}>
               Mark all as read
             </Button>
           </div>
           {actionError && (
-            <div className="border-b border-gray-200 p-3">
+            <div className="border-b border-sand-border p-3">
               <Alert tone="error">{actionError}</Alert>
             </div>
           )}
           <div className="min-h-0 flex-1 overflow-y-auto">{body}</div>
-          <div className="border-t border-gray-200 p-2">
+          <div className="border-t border-sand-border p-2">
             <ButtonLink to="/notifications" variant="secondary" size="sm" fullWidth onClick={close}>
               See all
             </ButtonLink>

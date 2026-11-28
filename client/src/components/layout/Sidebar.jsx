@@ -1,14 +1,8 @@
 import { NavLink } from 'react-router-dom'
 import { sidebarRoutes } from '../../config/routes.js'
 
-const linkBase =
-  'flex min-h-11 items-center rounded-md px-3 text-base break-words ' +
-  'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600'
-
 function linkClasses({ isActive }) {
-  return isActive
-    ? `${linkBase} bg-blue-50 font-semibold text-blue-700`
-    : `${linkBase} text-gray-700 hover:bg-gray-100 hover:text-gray-900`
+  return isActive ? 'sidebar-link sidebar-link-active' : 'sidebar-link'
 }
 
 export default function Sidebar({ role, onNavigate }) {
@@ -18,7 +12,7 @@ export default function Sidebar({ role, onNavigate }) {
         {sidebarRoutes(role).map((route) => (
           <li key={route.path}>
             <NavLink to={route.path} onClick={onNavigate} className={linkClasses}>
-              {route.title}
+              <span className="sidebar-link-label">{route.title}</span>
             </NavLink>
           </li>
         ))}

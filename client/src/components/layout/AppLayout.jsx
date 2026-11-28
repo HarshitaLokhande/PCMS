@@ -45,7 +45,7 @@ export default function AppLayout() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col md:h-dvh">
+    <div className="flex min-h-dvh flex-col bg-sand md:h-dvh">
       <div inert={drawerOpen} className="flex min-h-0 flex-1 flex-col">
         <TopBar
           user={user}
@@ -55,7 +55,7 @@ export default function AppLayout() {
           onLogout={handleLogout}
         />
         <div className="flex min-h-0 flex-1">
-          <aside className="hidden w-64 shrink-0 overflow-y-auto border-r border-gray-200 bg-white md:block">
+          <aside className="hidden w-64 shrink-0 overflow-y-auto bg-primary-900 md:block">
             <Sidebar role={user.role} />
           </aside>
           <main className="min-w-0 flex-1 px-4 py-6 md:overflow-y-auto md:px-6 lg:px-8">
@@ -73,29 +73,29 @@ export default function AppLayout() {
         <div
           aria-hidden="true"
           onClick={closeDrawer}
-          className={`absolute inset-0 bg-gray-900/50 transition-opacity ${drawerOpen ? 'opacity-100' : 'opacity-0'}`}
+          className={`absolute inset-0 bg-primary-900/50 transition-opacity ${drawerOpen ? 'opacity-100' : 'opacity-0'}`}
         />
         <div
           id={DRAWER_ID}
           role="dialog"
           aria-modal="true"
           aria-label="Main menu"
-          className={`absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white shadow-xl transition-transform ${drawerOpen ? 'translate-x-0' : '-translate-x-full'}`}
+          className={`absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-primary-900 shadow-popover transition-transform ${drawerOpen ? 'translate-x-0' : '-translate-x-full'}`}
         >
-          <div className="flex items-center justify-between gap-3 border-b border-gray-200 px-4 py-2">
+          <div className="flex items-center justify-between gap-3 border-b border-primary-700 px-4 py-2">
             <Link
               to="/dashboard"
               onClick={closeDrawer}
-              className="inline-flex min-h-11 items-center rounded-md text-lg font-bold text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+              className="inline-flex min-h-11 items-center rounded-md text-lg font-bold text-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
             >
-              PCMS
+              <span className="border-b-2 border-accent-400 pb-0.5">PCMS</span>
             </Link>
             <button
               ref={closeButtonRef}
               type="button"
               onClick={closeDrawer}
               aria-label="Close menu"
-              className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-primary-200 hover:bg-primary-800 hover:text-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
             >
               <svg viewBox="0 0 20 20" fill="currentColor" className="size-5" aria-hidden="true" focusable="false">
                 <path d="M5.28 4.22a.75.75 0 0 0-1.06 1.06L8.94 10l-4.72 4.72a.75.75 0 1 0 1.06 1.06L10 11.06l4.72 4.72a.75.75 0 1 0 1.06-1.06L11.06 10l4.72-4.72a.75.75 0 0 0-1.06-1.06L10 8.94 5.28 4.22Z" />

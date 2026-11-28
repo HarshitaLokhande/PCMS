@@ -107,7 +107,7 @@ export default function TagInput({
         autoComplete="off"
         enterKeyHint="done"
       />
-      <p className="mt-1 text-sm text-gray-600" aria-live="polite">
+      <p className="mt-1 text-sm text-muted" aria-live="polite">
         {count}
       </p>
       {values.length > 0 && (

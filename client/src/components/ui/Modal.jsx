@@ -61,7 +61,7 @@ export default function Modal({ open, onClose, title, children, footer }) {
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50 p-4"
+      className="modal-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-primary-900/50 p-4"
       onClick={handleBackdropClick}
     >
       <div
@@ -70,28 +70,28 @@ export default function Modal({ open, onClose, title, children, footer }) {
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col rounded-lg bg-white shadow-xl focus:outline-hidden"
+        className="modal-panel-in flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col rounded-lg bg-surface shadow-popover focus:outline-hidden"
       >
-        <div className="flex items-center justify-between gap-3 border-b border-gray-200 px-4 py-3 md:px-6">
-          <h2 id={titleId} className="min-w-0 text-lg font-semibold break-words text-gray-900">
+        <div className="flex items-center justify-between gap-3 border-b border-sand-border px-4 py-3 md:px-6">
+          <h2 id={titleId} className="min-w-0 text-lg font-semibold break-words text-ink">
             {title}
           </h2>
           <button
             type="button"
             onClick={() => onClose?.()}
             aria-label="Close"
-            className="inline-flex size-10 shrink-0 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+            className="inline-flex size-10 shrink-0 items-center justify-center rounded-md text-muted hover:bg-primary-50 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
           >
             <svg viewBox="0 0 20 20" fill="currentColor" className="size-5" aria-hidden="true">
               <path d="M5.28 4.22a.75.75 0 0 0-1.06 1.06L8.94 10l-4.72 4.72a.75.75 0 1 0 1.06 1.06L10 11.06l4.72 4.72a.75.75 0 1 0 1.06-1.06L11.06 10l4.72-4.72a.75.75 0 0 0-1.06-1.06L10 8.94 5.28 4.22Z" />
             </svg>
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 text-base break-words text-gray-800 md:px-6">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 text-base break-words text-ink md:px-6">
           {children}
         </div>
         {footer && (
-          <div className="flex flex-col-reverse gap-2 border-t border-gray-200 px-4 py-3 sm:flex-row sm:justify-end md:px-6">
+          <div className="flex flex-col-reverse gap-2 border-t border-sand-border px-4 py-3 sm:flex-row sm:justify-end md:px-6">
             {footer}
           </div>
         )}
