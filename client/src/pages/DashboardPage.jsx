@@ -3,6 +3,7 @@ import { api, errorMessage } from '../api/client.js'
 import StudentChecklist from '../components/students/StudentChecklist.jsx'
 import { Alert, Badge, Card, LoadingState, PageHeader } from '../components/ui'
 import { useAuth } from '../hooks/useAuth.js'
+import { firstName } from '../utils/names.js'
 import { roleLabel } from '../utils/roles.js'
 
 function ServerStatus() {
@@ -30,7 +31,7 @@ export default function DashboardPage() {
 
   return (
     <>
-      <PageHeader title={`Welcome, ${user.name}`} />
+      <PageHeader title={`Welcome, ${firstName(user.name)}`} />
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
         {user.role === 'student' && <StudentChecklist className="md:col-span-2" />}
         <Card title="Your role">

@@ -1,9 +1,9 @@
 const ROLE_LABELS = {
-  admin: 'Central Admin',
+  admin: 'Administrator',
   po: 'Placement Officer',
   coordinator: 'Coordinator',
   volunteer: 'Volunteer',
-  training: 'Training Staff',
+  training: 'Training staff',
   student: 'Student',
 }
 
