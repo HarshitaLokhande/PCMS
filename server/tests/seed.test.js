@@ -2,6 +2,7 @@ const request = require('supertest');
 const app = require('../src/app');
 const Category = require('../src/models/Category');
 const AuditLog = require('../src/models/AuditLog');
+const Application = require('../src/models/Application');
 const Company = require('../src/models/Company');
 const Department = require('../src/models/Department');
 const Drive = require('../src/models/Drive');
@@ -10,27 +11,101 @@ const Programme = require('../src/models/Programme');
 const Session = require('../src/models/Session');
 const StudentProfile = require('../src/models/StudentProfile');
 const User = require('../src/models/User');
+const InterviewRound = require('../src/models/InterviewRound');
+const Panel = require('../src/models/Panel');
+const QueueEntry = require('../src/models/QueueEntry');
+const { SYSTEM_EMAIL } = require('../src/services/systemUser');
 const { _resetPolicyCacheForTests } = require('../src/services/policyService');
 const { resetLoginLimiterForTests } = require('../src/middleware/rateLimiters');
 const { createUser } = require('./helpers/auth');
 const { seedAll } = require('../scripts/seed');
+const { AUDIT_ACTIONS } = require('../src/utils/auditActions');
 
 const DEMO_PASSWORD = 'Demo-Seed-Pass-2026';
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+const DEMO_USER_COUNT = 16;
+const DEMO_PROFILE_COUNT = 8;
+const DEMO_DRIVE_COUNT = 4;
 
 // Kept here on purpose so a change to the seed list is caught by this test.
 const EXPECTED_USERS = [
-  { email: 'admin@pcms.demo', role: 'admin' },
-  { email: 'po.tech@pcms.demo', role: 'po', department: 'Information Technology', category: 'Technical' },
-  { email: 'po.mgmt@pcms.demo', role: 'po', department: 'Management Studies', category: 'Management' },
-  { email: 'coord1@pcms.demo', role: 'coordinator', department: 'Information Technology' },
-  { email: 'coord2@pcms.demo', role: 'coordinator', department: 'Information Technology' },
-  { email: 'vol1@pcms.demo', role: 'volunteer', department: 'Information Technology' },
-  { email: 'vol2@pcms.demo', role: 'volunteer', department: 'Information Technology' },
-  { email: 'training@pcms.demo', role: 'training' },
-  { email: 'student1@pcms.demo', role: 'student', department: 'Information Technology', category: 'Technical' },
-  { email: 'student2@pcms.demo', role: 'student', department: 'Information Technology', category: 'Technical' },
-  { email: 'student3@pcms.demo', role: 'student', department: 'Information Technology', category: 'Technical' },
-  { email: 'student4@pcms.demo', role: 'student', department: 'Management Studies', category: 'Management' },
+  { email: 'admin@pcms.demo', role: 'admin', name: 'Dr. Meenal Kulkarni' },
+  {
+    email: 'po.tech@pcms.demo',
+    role: 'po',
+    name: 'Prof. Sanjay Bhosale',
+    department: 'Information Technology',
+    category: 'Technical',
+  },
+  {
+    email: 'po.mgmt@pcms.demo',
+    role: 'po',
+    name: 'Prof. Kavita Nair',
+    department: 'Management Studies',
+    category: 'Management',
+  },
+  { email: 'coord1@pcms.demo', role: 'coordinator', name: 'Amit Pawar', department: 'Information Technology' },
+  { email: 'coord2@pcms.demo', role: 'coordinator', name: 'Pooja Shinde', department: 'Information Technology' },
+  { email: 'vol1@pcms.demo', role: 'volunteer', name: 'Rahul Gaikwad', department: 'Information Technology' },
+  { email: 'vol2@pcms.demo', role: 'volunteer', name: 'Isha More', department: 'Information Technology' },
+  { email: 'training@pcms.demo', role: 'training', name: 'Suresh Iyer' },
+  {
+    email: 'student1@pcms.demo',
+    role: 'student',
+    name: 'Aarav Kulkarni',
+    department: 'Information Technology',
+    category: 'Technical',
+  },
+  {
+    email: 'student2@pcms.demo',
+    role: 'student',
+    name: 'Neha Joshi',
+    department: 'Information Technology',
+    category: 'Technical',
+  },
+  {
+    email: 'student3@pcms.demo',
+    role: 'student',
+    name: 'Rohan Patil',
+    department: 'Information Technology',
+    category: 'Technical',
+  },
+  {
+    email: 'student4@pcms.demo',
+    role: 'student',
+    name: 'Sneha Deshmukh',
+    department: 'Management Studies',
+    category: 'Management',
+  },
+  {
+    email: 'student5@pcms.demo',
+    role: 'student',
+    name: 'Karan Mehta',
+    department: 'Management Studies',
+    category: 'Management',
+  },
+  {
+    email: 'student6@pcms.demo',
+    role: 'student',
+    name: 'Divya Rao',
+    department: 'Management Studies',
+    category: 'Management',
+  },
+  {
+    email: 'student7@pcms.demo',
+    role: 'student',
+    name: 'Varun Singh',
+    department: 'Information Technology',
+    category: 'Technical',
+  },
+  {
+    email: 'student8@pcms.demo',
+    role: 'student',
+    name: 'Ananya Das',
+    department: 'Information Technology',
+    category: 'Technical',
+  },
 ];
 
 const EXPECTED_PROFILES = [
@@ -38,6 +113,10 @@ const EXPECTED_PROFILES = [
   { email: 'student2@pcms.demo', programme: 'M.Tech IT (2-year)', enrollmentNo: 'IT22002', verifiedBy: 'po.tech@pcms.demo' },
   { email: 'student3@pcms.demo', programme: 'B.Tech + M.Tech IT (5-year integrated)', enrollmentNo: 'IT21003', verifiedBy: null },
   { email: 'student4@pcms.demo', programme: 'MBA (2-year)', enrollmentNo: 'MG22004', verifiedBy: 'po.mgmt@pcms.demo' },
+  { email: 'student5@pcms.demo', programme: 'MBA (2-year)', enrollmentNo: 'MG22005', verifiedBy: 'po.mgmt@pcms.demo' },
+  { email: 'student6@pcms.demo', programme: 'Integrated MBA (5-year)', enrollmentNo: 'MG21006', verifiedBy: 'po.mgmt@pcms.demo' },
+  { email: 'student7@pcms.demo', programme: 'M.Tech IT (2-year)', enrollmentNo: 'IT22007', verifiedBy: 'po.tech@pcms.demo' },
+  { email: 'student8@pcms.demo', programme: 'B.Tech + M.Tech IT (5-year integrated)', enrollmentNo: 'IT21008', verifiedBy: 'po.tech@pcms.demo' },
 ];
 
 const EXPECTED_PROGRAMMES = [
@@ -46,6 +125,9 @@ const EXPECTED_PROGRAMMES = [
   { name: 'MBA (2-year)', department: 'Management Studies', category: 'Management', duration: 4, placementStart: 2 },
   { name: 'Integrated MBA (5-year)', department: 'Management Studies', category: 'Management', duration: 10, placementStart: 8 },
 ];
+
+const OPEN_ROLES = ['Software Engineer', 'Systems Engineer', 'Associate Analyst'];
+const SHOWCASE_ROLE = 'Data Analyst';
 
 const originalPassword = process.env.SEED_DEMO_PASSWORD;
 
@@ -60,6 +142,10 @@ beforeAll(async () => {
     Session.init(),
     StudentProfile.init(),
     User.init(),
+    Application.init(),
+    InterviewRound.init(),
+    Panel.init(),
+    QueueEntry.init(),
   ]);
 });
 
@@ -80,31 +166,45 @@ const collectionCounts = async () => ({
   departments: await Department.countDocuments(),
   programmes: await Programme.countDocuments(),
   sessions: await Session.countDocuments(),
-  users: await User.countDocuments(),
+  users: await User.countDocuments({ email: { $ne: SYSTEM_EMAIL } }),
 });
 
+const firstRunSummary = {
+  policyRules: { created: 16, existing: 0 },
+  categories: { created: 2, existing: 0 },
+  departments: { created: 2, existing: 0 },
+  programmes: { created: 4, existing: 0 },
+  sessions: { created: 1, existing: 0 },
+  users: { created: DEMO_USER_COUNT, existing: 0 },
+  profiles: { created: DEMO_PROFILE_COUNT, existing: 0 },
+  companies: { created: 5, existing: 0 },
+  drives: { created: DEMO_DRIVE_COUNT, existing: 0 },
+};
+
+const secondRunSummary = {
+  policyRules: { created: 0, existing: 16 },
+  categories: { created: 0, existing: 2 },
+  departments: { created: 0, existing: 2 },
+  programmes: { created: 0, existing: 4 },
+  sessions: { created: 0, existing: 1 },
+  users: { created: 0, existing: DEMO_USER_COUNT },
+  profiles: { created: 0, existing: DEMO_PROFILE_COUNT },
+  companies: { created: 0, existing: 5 },
+  drives: { created: 0, existing: DEMO_DRIVE_COUNT },
+};
+
 describe('first run', () => {
-  it('creates 16 policy rules, 2 categories, 2 departments, 4 programmes, 1 session and 12 users', async () => {
+  it('creates 16 policy rules, 2 categories, 2 departments, 4 programmes, 1 session and 16 users', async () => {
     const summary = await seedAll();
 
-    expect(summary).toEqual({
-      policyRules: { created: 16, existing: 0 },
-      categories: { created: 2, existing: 0 },
-      departments: { created: 2, existing: 0 },
-      programmes: { created: 4, existing: 0 },
-      sessions: { created: 1, existing: 0 },
-      users: { created: 12, existing: 0 },
-      profiles: { created: 4, existing: 0 },
-      companies: { created: 5, existing: 0 },
-      drives: { created: 3, existing: 0 },
-    });
+    expect(summary).toEqual(firstRunSummary);
     expect(await collectionCounts()).toEqual({
       policyRules: 16,
       categories: 2,
       departments: 2,
       programmes: 4,
       sessions: 1,
-      users: 12,
+      users: DEMO_USER_COUNT,
     });
   });
 
@@ -144,13 +244,14 @@ describe('first run', () => {
     expect(session.active).toBe(true);
   });
 
-  it('gives each demo user the right role, department and category', async () => {
+  it('gives each demo user the right role, name, department and category', async () => {
     await seedAll();
 
     for (const expected of EXPECTED_USERS) {
       const user = await User.findOne({ email: expected.email }).populate('departmentId').populate('categoryId').lean();
       expect(user).not.toBeNull();
       expect(user.role).toBe(expected.role);
+      expect(user.name).toBe(expected.name);
       expect(user.active).toBe(true);
       expect(user.departmentId?.name).toBe(expected.department);
       expect(user.categoryId?.name).toBe(expected.category);
@@ -161,7 +262,7 @@ describe('first run', () => {
     await seedAll();
 
     const users = await User.find({ email: /@pcms\.demo$/ }).select('+passwordHash').lean();
-    expect(users).toHaveLength(12);
+    expect(users).toHaveLength(DEMO_USER_COUNT);
     for (const user of users) {
       expect(user.passwordHash).not.toBe(DEMO_PASSWORD);
       expect(user.passwordHash).toMatch(/^\$2[aby]\$10\$/);
@@ -175,10 +276,10 @@ describe('student profiles', () => {
     return { user, profile: await StudentProfile.findOne({ userId: user._id }).lean() };
   };
 
-  it('creates the four demo profiles for batch 2027 with the given marks and skills', async () => {
+  it('creates the eight demo profiles for batch 2027 with the given marks and skills', async () => {
     await seedAll();
 
-    expect(await StudentProfile.countDocuments()).toBe(4);
+    expect(await StudentProfile.countDocuments()).toBe(DEMO_PROFILE_COUNT);
     const { profile: s1 } = await loadProfile('student1@pcms.demo');
     expect(s1).toMatchObject({
       batch: 2027,
@@ -196,6 +297,8 @@ describe('student profiles', () => {
     expect(s3).toMatchObject({ cgpa: 7.8, tenthPercent: 80, twelfthPercent: 78, skills: ['Java'] });
     const { profile: s4 } = await loadProfile('student4@pcms.demo');
     expect(s4).toMatchObject({ cgpa: 8.1, tenthPercent: 84, twelfthPercent: 82, skills: ['Excel', 'Marketing'] });
+    const { profile: s8 } = await loadProfile('student8@pcms.demo');
+    expect(s8).toMatchObject({ cgpa: 8.9, verified: true });
     expect(await StudentProfile.distinct('batch')).toEqual([2027]);
   });
 
@@ -247,14 +350,27 @@ describe('student profiles', () => {
     await seedAll();
 
     const numbers = (await StudentProfile.find().lean()).map((p) => p.enrollmentNo).sort();
-    expect(numbers).toEqual(['IT21001', 'IT21003', 'IT22002', 'MG22004']);
+    expect(numbers).toEqual([
+      'IT21001',
+      'IT21003',
+      'IT21008',
+      'IT22002',
+      'IT22007',
+      'MG21006',
+      'MG22004',
+      'MG22005',
+    ]);
     for (const n of numbers) expect(n).toBe(n.toUpperCase());
   });
 
-  it('writes no audit entries', async () => {
+  it('writes no profile audit entries for the seeded profiles themselves', async () => {
     await seedAll();
 
-    expect(await AuditLog.countDocuments()).toBe(0);
+    expect(
+      await AuditLog.countDocuments({
+        action: { $in: [AUDIT_ACTIONS.PROFILE_CREATED, AUDIT_ACTIONS.PROFILE_UPDATED, AUDIT_ACTIONS.DECLARATION_RECORDED] },
+      })
+    ).toBe(0);
   });
 
   it('a second run creates no profiles', async () => {
@@ -263,8 +379,8 @@ describe('student profiles', () => {
 
     const summary = await seedAll();
 
-    expect(summary.profiles).toEqual({ created: 0, existing: 4 });
-    expect(await StudentProfile.countDocuments()).toBe(4);
+    expect(summary.profiles).toEqual({ created: 0, existing: DEMO_PROFILE_COUNT });
+    expect(await StudentProfile.countDocuments()).toBe(DEMO_PROFILE_COUNT);
   });
 
   it('does not overwrite an edited profile', async () => {
@@ -282,7 +398,7 @@ describe('student profiles', () => {
     expect(after.cgpa).toBe(9.1);
     expect(after.skills).toEqual(['Go']);
     expect(after.enrollmentNo).toBe('IT21099');
-    expect(await StudentProfile.countDocuments()).toBe(4);
+    expect(await StudentProfile.countDocuments()).toBe(DEMO_PROFILE_COUNT);
   });
 
   it('does not replace a department or category already set on the student user', async () => {
@@ -303,9 +419,6 @@ describe('student profiles', () => {
 });
 
 describe('demo companies and drives', () => {
-  const HOUR_MS = 60 * 60 * 1000;
-  const DAY_MS = 24 * HOUR_MS;
-
   const EXPECTED_COMPANIES = [
     'BrightWave Consulting',
     'DataBridge Analytics',
@@ -324,19 +437,19 @@ describe('demo companies and drives', () => {
 
   const userId = async (email) => (await User.findOne({ email }).lean())._id.toString();
 
-  it('the first run creates 5 companies and 3 drives and leaves the earlier counts unchanged', async () => {
+  it('the first run creates 5 companies and 4 drives and leaves the earlier counts unchanged', async () => {
     const summary = await seedAll();
 
     expect(summary.companies).toEqual({ created: 5, existing: 0 });
-    expect(summary.drives).toEqual({ created: 3, existing: 0 });
+    expect(summary.drives).toEqual({ created: DEMO_DRIVE_COUNT, existing: 0 });
     expect(summary).toMatchObject({
       policyRules: { created: 16, existing: 0 },
       categories: { created: 2, existing: 0 },
       departments: { created: 2, existing: 0 },
       programmes: { created: 4, existing: 0 },
       sessions: { created: 1, existing: 0 },
-      users: { created: 12, existing: 0 },
-      profiles: { created: 4, existing: 0 },
+      users: { created: DEMO_USER_COUNT, existing: 0 },
+      profiles: { created: DEMO_PROFILE_COUNT, existing: 0 },
     });
     expect(await collectionCounts()).toEqual({
       policyRules: 16,
@@ -344,11 +457,11 @@ describe('demo companies and drives', () => {
       departments: 2,
       programmes: 4,
       sessions: 1,
-      users: 12,
+      users: DEMO_USER_COUNT,
     });
-    expect(await StudentProfile.countDocuments()).toBe(4);
+    expect(await StudentProfile.countDocuments()).toBe(DEMO_PROFILE_COUNT);
     expect(await Company.countDocuments()).toBe(5);
-    expect(await Drive.countDocuments()).toBe(3);
+    expect(await Drive.countDocuments()).toBe(DEMO_DRIVE_COUNT);
   });
 
   it('creates each company with short details and one contact', async () => {
@@ -372,9 +485,9 @@ describe('demo companies and drives', () => {
     const summary = await seedAll();
 
     expect(summary.companies).toEqual({ created: 0, existing: 5 });
-    expect(summary.drives).toEqual({ created: 0, existing: 3 });
+    expect(summary.drives).toEqual({ created: 0, existing: DEMO_DRIVE_COUNT });
     expect(await Company.countDocuments()).toBe(5);
-    expect(await Drive.countDocuments()).toBe(3);
+    expect(await Drive.countDocuments()).toBe(DEMO_DRIVE_COUNT);
   });
 
   it('finds an existing company by name ignoring case instead of adding a duplicate', async () => {
@@ -390,16 +503,16 @@ describe('demo companies and drives', () => {
     expect(drive.companyId.toString()).toBe(kept._id.toString());
   });
 
-  it('creates all three drives as Draft, unlocked, in the 2026-27 session with a dress code and venue', async () => {
+  it('publishes the three open drives as Open in the 2026-27 session with a dress code and venue', async () => {
     await seedAll();
 
     const session = await Session.findOne({ name: '2026-27' }).lean();
-    const drives = await Drive.find().lean();
+    const drives = await Drive.find({ roleTitle: { $in: OPEN_ROLES } }).lean();
     expect(drives).toHaveLength(3);
     for (const drive of drives) {
-      expect(drive.status).toBe('Draft');
-      expect(drive.criteriaLocked).toBe(false);
-      expect(drive.publishedAt).toBeUndefined();
+      expect(drive.status).toBe('Open');
+      expect(drive.criteriaLocked).toBe(true);
+      expect(drive.publishedAt).toBeInstanceOf(Date);
       expect(drive.sessionId.toString()).toBe(session._id.toString());
       expect(drive.instructions.dressCode).toEqual(expect.any(String));
       expect(drive.instructions.venue).toEqual(expect.any(String));
@@ -491,36 +604,31 @@ describe('demo companies and drives', () => {
     }
   });
 
-  it('sets future dates: opens a day later on a whole hour, closes after the policy window, drive date 3 days later', async () => {
-    const start = Date.now();
-    await seedAll();
-    const end = Date.now();
+  it('sets open-drive dates relative to now: opened 1 hour ago, closes in 3 days, drive date in 10 days', async () => {
+    const now = new Date('2026-11-10T10:00:00.000Z');
+    await seedAll(now);
 
-    const windowDays = (await PolicyRule.findOne({ key: 'registrationWindowDays' }).lean()).value;
-    for (const { dates } of await Drive.find().lean()) {
-      const opens = dates.registrationOpensAt.getTime();
-      const closes = dates.registrationClosesAt.getTime();
-      expect(opens).toBeGreaterThan(end);
-      expect(opens % HOUR_MS).toBe(0);
-      expect(opens).toBeGreaterThanOrEqual(start + DAY_MS);
-      expect(opens).toBeLessThan(end + DAY_MS + HOUR_MS);
-      expect(closes).toBe(opens + windowDays * DAY_MS);
-      expect(dates.driveDate.getTime()).toBe(closes + 3 * DAY_MS);
-      expect(dates.driveDate.getTime()).toBeGreaterThan(closes);
+    for (const roleTitle of OPEN_ROLES) {
+      const drive = await Drive.findOne({ roleTitle }).lean();
+      expect(drive.dates.registrationOpensAt.toISOString()).toBe(new Date(now.getTime() - HOUR_MS).toISOString());
+      expect(drive.dates.registrationClosesAt.toISOString()).toBe(new Date(now.getTime() + 3 * DAY_MS).toISOString());
+      expect(drive.dates.driveDate.toISOString()).toBe(new Date(now.getTime() + 10 * DAY_MS).toISOString());
     }
   });
 
-  it('reads the registration window from the policy setting, not a constant', async () => {
+  it('keeps open-drive close window at 3 days even when the policy window differs', async () => {
     await new PolicyRule({ key: 'registrationWindowDays', value: 5, scope: 'global', active: true }).save();
+    const now = new Date('2026-11-10T10:00:00.000Z');
 
-    await seedAll();
+    await seedAll(now);
 
-    for (const { dates } of await Drive.find().lean()) {
-      expect(dates.registrationClosesAt.getTime() - dates.registrationOpensAt.getTime()).toBe(5 * DAY_MS);
+    for (const roleTitle of OPEN_ROLES) {
+      const drive = await Drive.findOne({ roleTitle }).lean();
+      expect(drive.dates.registrationClosesAt.getTime() - drive.dates.registrationOpensAt.getTime()).toBe(3 * DAY_MS + HOUR_MS);
     }
   });
 
-  it('does not overwrite an edited drive', async () => {
+  it('does not overwrite an edited open drive', async () => {
     await seedAll();
     const drive = await Drive.findOne({ roleTitle: 'Associate Analyst' });
     const editedOpens = new Date('2027-01-10T04:30:00.000Z');
@@ -538,13 +646,155 @@ describe('demo companies and drives', () => {
     expect(after.packageLpa).toBe(9.5);
     expect(after.dates.registrationOpensAt.toISOString()).toBe(editedOpens.toISOString());
     expect(after.targets[0].minCgpa).toBe(8.2);
-    expect(await Drive.countDocuments()).toBe(3);
+    expect(await Drive.countDocuments()).toBe(DEMO_DRIVE_COUNT);
   });
 
-  it('writes no audit entries for companies or drives', async () => {
+  it('writes drive lifecycle audit entries through the services, not for companies', async () => {
     await seedAll();
 
-    expect(await AuditLog.countDocuments({ entityType: { $in: ['Company', 'Drive'] } })).toBe(0);
+    expect(await AuditLog.countDocuments({ entityType: 'Company' })).toBe(0);
+    expect(await AuditLog.countDocuments({ entityType: 'Drive', action: AUDIT_ACTIONS.DRIVE_CREATED })).toBeGreaterThan(0);
+    expect(await AuditLog.countDocuments({ entityType: 'Drive', action: AUDIT_ACTIONS.DRIVE_PUBLISHED })).toBeGreaterThan(0);
+  });
+});
+
+describe('relative dates and Draft refresh', () => {
+  it('derives open and showcase dates from two different now values', async () => {
+    const nowA = new Date('2026-11-01T06:00:00.000Z');
+    await seedAll(nowA);
+    const openA = await Drive.findOne({ roleTitle: 'Software Engineer' }).lean();
+    const showcaseA = await Drive.findOne({ roleTitle: SHOWCASE_ROLE }).lean();
+    expect(openA.dates.registrationOpensAt.toISOString()).toBe(new Date(nowA.getTime() - HOUR_MS).toISOString());
+    expect(showcaseA.dates.registrationClosesAt.toISOString()).toBe(new Date(nowA.getTime() - DAY_MS).toISOString());
+    expect(showcaseA.dates.driveDate.toISOString()).toBe(new Date(nowA.getTime() + 2 * DAY_MS).toISOString());
+
+    await Promise.all([
+      Application.deleteMany({}),
+      QueueEntry.deleteMany({}),
+      Panel.deleteMany({}),
+      InterviewRound.deleteMany({}),
+      Drive.deleteMany({}),
+      AuditLog.collection.deleteMany({}),
+    ]);
+    _resetPolicyCacheForTests();
+
+    const nowB = new Date('2026-12-15T18:30:00.000Z');
+    await seedAll(nowB);
+    const openB = await Drive.findOne({ roleTitle: 'Software Engineer' }).lean();
+    const showcaseB = await Drive.findOne({ roleTitle: SHOWCASE_ROLE }).lean();
+    expect(openB.dates.registrationOpensAt.toISOString()).toBe(new Date(nowB.getTime() - HOUR_MS).toISOString());
+    expect(showcaseB.dates.registrationClosesAt.toISOString()).toBe(new Date(nowB.getTime() - DAY_MS).toISOString());
+    expect(openA.dates.registrationOpensAt.toISOString()).not.toBe(openB.dates.registrationOpensAt.toISOString());
+  });
+
+  it('refreshes a matching Draft drive but leaves an edited Draft alone', async () => {
+    const firstNow = new Date('2026-11-01T06:00:00.000Z');
+    await seedAll(firstNow);
+
+    const untouched = await Drive.findOne({ roleTitle: 'Software Engineer' });
+    untouched.status = 'Draft';
+    untouched.criteriaLocked = false;
+    untouched.publishedAt = undefined;
+    untouched.dates.registrationOpensAt = new Date('2026-01-01T00:00:00.000Z');
+    untouched.dates.registrationClosesAt = new Date('2026-01-05T00:00:00.000Z');
+    untouched.dates.driveDate = new Date('2026-01-10T00:00:00.000Z');
+    await untouched.save();
+
+    const edited = await Drive.findOne({ roleTitle: 'Associate Analyst' });
+    edited.status = 'Draft';
+    edited.criteriaLocked = false;
+    edited.publishedAt = undefined;
+    edited.location = 'Delhi';
+    edited.dates.registrationOpensAt = new Date('2026-02-01T00:00:00.000Z');
+    edited.dates.registrationClosesAt = new Date('2026-02-05T00:00:00.000Z');
+    edited.dates.driveDate = new Date('2026-02-10T00:00:00.000Z');
+    await edited.save();
+
+    _resetPolicyCacheForTests();
+    const secondNow = new Date('2026-11-20T12:00:00.000Z');
+    await seedAll(secondNow);
+
+    const refreshed = await Drive.findById(untouched._id).lean();
+    expect(refreshed.status).toBe('Open');
+    expect(refreshed.dates.registrationOpensAt.toISOString()).toBe(new Date(secondNow.getTime() - HOUR_MS).toISOString());
+    expect(refreshed.dates.registrationClosesAt.toISOString()).toBe(new Date(secondNow.getTime() + 3 * DAY_MS).toISOString());
+    expect(refreshed.dates.driveDate.toISOString()).toBe(new Date(secondNow.getTime() + 10 * DAY_MS).toISOString());
+
+    const kept = await Drive.findById(edited._id).lean();
+    expect(kept.status).toBe('Draft');
+    expect(kept.location).toBe('Delhi');
+    expect(kept.dates.registrationOpensAt.toISOString()).toBe('2026-02-01T00:00:00.000Z');
+  });
+
+  it('renames a Demo-prefixed user but leaves a custom name alone', async () => {
+    await seedAll();
+    const user = await User.findOne({ email: 'coord1@pcms.demo' });
+    user.name = 'Demo Coordinator 1';
+    await user.save();
+    const custom = await User.findOne({ email: 'coord2@pcms.demo' });
+    custom.name = 'Custom Coordinator';
+    await custom.save();
+
+    await seedAll();
+
+    expect((await User.findOne({ email: 'coord1@pcms.demo' }).lean()).name).toBe('Amit Pawar');
+    expect((await User.findOne({ email: 'coord2@pcms.demo' }).lean()).name).toBe('Custom Coordinator');
+  });
+});
+
+describe('showcase drive', () => {
+  it('creates applications, a shortlist, a round and a queue with Ongoing / CalledToWaitingRoom / NotArrived', async () => {
+    const now = new Date('2026-11-10T10:00:00.000Z');
+    await seedAll(now);
+
+    const company = await Company.findOne({ name: 'DataBridge Analytics' }).lean();
+    const drive = await Drive.findOne({ companyId: company._id, roleTitle: SHOWCASE_ROLE }).lean();
+    expect(drive).toMatchObject({ level: 'university', status: 'InProgress' });
+    expect(drive.dates.registrationClosesAt.toISOString()).toBe(new Date(now.getTime() - DAY_MS).toISOString());
+    expect(drive.dates.driveDate.toISOString()).toBe(new Date(now.getTime() + 2 * DAY_MS).toISOString());
+
+    const applications = await Application.find({ driveId: drive._id }).lean();
+    expect(applications).toHaveLength(4);
+    const byEmail = Object.fromEntries(applications.map((row) => [row.profileSnapshot.email, row]));
+    expect(byEmail['student1@pcms.demo'].eligibilityResult.status).toBe('Eligible');
+    expect(byEmail['student7@pcms.demo'].eligibilityResult.status).toBe('Eligible');
+    expect(byEmail['student8@pcms.demo'].eligibilityResult.status).toBe('Eligible');
+    expect(byEmail['student3@pcms.demo'].eligibilityResult.status).toBe('RequiresReview');
+    expect(byEmail['student3@pcms.demo'].review.status).toBe('Pending');
+    expect(applications.filter((row) => row.status === 'Shortlisted' || row.status === 'InRound').length).toBe(3);
+    expect(await Application.exists({ driveId: drive._id, 'profileSnapshot.email': 'student2@pcms.demo' })).toBeFalsy();
+
+    expect(await InterviewRound.countDocuments({ driveId: drive._id })).toBe(1);
+    const panel = await Panel.findOne({ driveId: drive._id }).lean();
+    expect(panel).not.toBeNull();
+    const vol1 = await User.findOne({ email: 'vol1@pcms.demo' }).lean();
+    expect(panel.volunteerIds.map(String)).toContain(String(vol1._id));
+
+    const entries = await QueueEntry.find({ driveId: drive._id }).sort({ position: 1, _id: 1 }).lean();
+    expect(entries).toHaveLength(3);
+    expect(entries.map((row) => row.status)).toEqual(['Ongoing', 'CalledToWaitingRoom', 'NotArrived']);
+
+    expect(await AuditLog.countDocuments({ entityType: 'Application' })).toBeGreaterThan(0);
+    expect(await AuditLog.countDocuments({ entityType: 'QueueEntry' })).toBeGreaterThan(0);
+  });
+
+  it('a second run creates no new showcase applications or queue entries', async () => {
+    await seedAll();
+    const before = {
+      applications: await Application.countDocuments(),
+      rounds: await InterviewRound.countDocuments(),
+      panels: await Panel.countDocuments(),
+      entries: await QueueEntry.countDocuments(),
+    };
+    _resetPolicyCacheForTests();
+
+    const summary = await seedAll();
+
+    expect(summary.drives).toEqual({ created: 0, existing: DEMO_DRIVE_COUNT });
+    expect(await Application.countDocuments()).toBe(before.applications);
+    expect(await InterviewRound.countDocuments()).toBe(before.rounds);
+    expect(await Panel.countDocuments()).toBe(before.panels);
+    expect(await QueueEntry.countDocuments()).toBe(before.entries);
   });
 });
 
@@ -567,23 +817,17 @@ describe('idempotency', () => {
   it('a second run creates nothing', async () => {
     await seedAll();
     const before = await collectionCounts();
+    const beforeApps = await Application.countDocuments();
+    const beforeEntries = await QueueEntry.countDocuments();
     _resetPolicyCacheForTests();
 
     const summary = await seedAll();
 
-    expect(summary).toEqual({
-      policyRules: { created: 0, existing: 16 },
-      categories: { created: 0, existing: 2 },
-      departments: { created: 0, existing: 2 },
-      programmes: { created: 0, existing: 4 },
-      sessions: { created: 0, existing: 1 },
-      users: { created: 0, existing: 12 },
-      profiles: { created: 0, existing: 4 },
-      companies: { created: 0, existing: 5 },
-      drives: { created: 0, existing: 3 },
-    });
+    expect(summary).toEqual(secondRunSummary);
     expect(await collectionCounts()).toEqual(before);
-    expect(await StudentProfile.countDocuments()).toBe(4);
+    expect(await StudentProfile.countDocuments()).toBe(DEMO_PROFILE_COUNT);
+    expect(await Application.countDocuments()).toBe(beforeApps);
+    expect(await QueueEntry.countDocuments()).toBe(beforeEntries);
   });
 
   it('does not overwrite a changed demo user name or password', async () => {
@@ -626,7 +870,7 @@ describe('idempotency', () => {
     await seedAll();
 
     expect(await User.exists({ _id: outsider._id })).not.toBeNull();
-    expect(await User.countDocuments()).toBe(13);
+    expect(await User.countDocuments({ email: { $ne: SYSTEM_EMAIL } })).toBe(DEMO_USER_COUNT + 1);
   });
 });
 
@@ -656,7 +900,7 @@ describe('SEED_DEMO_PASSWORD', () => {
     process.env.SEED_DEMO_PASSWORD = 'short1!';
 
     await expect(seedAll()).rejects.toThrow(/SEED_DEMO_PASSWORD must be at least 8 characters/);
-    expect(await User.countDocuments()).toBe(0);
+    expect(await User.countDocuments({ email: { $ne: SYSTEM_EMAIL } })).toBe(0);
     expect(await PolicyRule.countDocuments()).toBe(0);
   });
 
