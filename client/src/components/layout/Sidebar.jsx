@@ -68,7 +68,7 @@ function groupedSidebarRoutes(role) {
 
 function SidebarLinkList({ routes, onNavigate }) {
   return (
-    <ul className="flex flex-col gap-1">
+    <ul className="flex flex-col gap-0.5">
       {routes.map((route) => (
         <li key={route.path}>
           <NavLink to={route.path} onClick={onNavigate} className={linkClasses}>
@@ -84,13 +84,13 @@ export default function Sidebar({ role, onNavigate }) {
   const groups = groupedSidebarRoutes(role)
 
   return (
-    <nav aria-label="Main" className="p-3">
+    <nav aria-label="Main" className="px-3 py-3">
       <div className="flex flex-col">
         {groups.map((group, index) => {
           const key = group.label || `links-${index}`
           if (!group.label) {
             return (
-              <div key={key} className={index > 0 ? 'mt-4' : undefined}>
+              <div key={key} className={index > 0 ? 'mt-6' : undefined}>
                 <SidebarLinkList routes={group.routes} onNavigate={onNavigate} />
               </div>
             )
@@ -100,11 +100,11 @@ export default function Sidebar({ role, onNavigate }) {
               key={key}
               role="group"
               aria-label={group.label}
-              className={index > 0 ? 'mt-4' : undefined}
+              className={index > 0 ? 'mt-6' : undefined}
             >
               <div
                 aria-hidden="true"
-                className="type-sidebar-group px-3 pb-1 text-primary-200"
+                className="type-sidebar-group mb-1.5 px-3 text-muted"
               >
                 {group.label}
               </div>

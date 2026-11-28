@@ -619,7 +619,7 @@ export default function DashboardPage() {
       <PageHeader title={`Welcome, ${name}`} subtitle={roleLabel(role)} strip underline />
       <div className="flex flex-col gap-6">
         {role === 'student' && <StudentChecklist />}
-        <RoleDashboard role={role} userId={user.id} />
+        <RoleDashboard role={role} userId={user.id ?? user._id} />
         {role === 'admin' && <AdminHealthFooter />}
       </div>
     </>
